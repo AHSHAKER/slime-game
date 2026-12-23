@@ -7,13 +7,13 @@
 // Transport: the claude.ai `room` capability when the page runs there, or a
 // BroadcastChannel between tabs of one browser (for local testing).
 
-import { ENEMIES } from './skills.js';
+import { ENEMIES, isBoss, BOSS_OF_ZONE } from './skills.js';
 import { C } from './core.js';
 import { sfx } from './audio.js';
 
-const TYPES = ['mushroom', 'boar', 'bat', 'frog', 'pebble', 'golem', 'spider', 'lizard'];
-const BRANCH_IDS = [null, 'mushroom', 'boar', 'bat', 'frog', 'spider', 'lizard'];
-const STATES = ['idle', 'dazed', 'windup', 'charge', 'sleep', 'wake', 'walk', 'slam', 'tired', 'throw', 'summon', 'final', 'dash'];
+const TYPES = ['mushroom', 'boar', 'bat', 'frog', 'pebble', 'golem', 'spider', 'lizard', 'wolf', 'wisp', 'yeti'];
+const BRANCH_IDS = [null, 'mushroom', 'boar', 'bat', 'frog', 'spider', 'lizard', 'wolf', 'wisp'];
+const STATES = ['idle', 'dazed', 'windup', 'charge', 'sleep', 'wake', 'walk', 'slam', 'tired', 'throw', 'summon', 'final', 'dash', 'lunge', 'charge'];
 export const MAX_PLAYERS = 5;
 const SEND_EVERY = 1 / 20, LOG_KEEP = 28, PRESENCE_MAX = 3900;
 
@@ -155,7 +155,7 @@ export class Net {
     p.face = { x: num(a[4]) / 100, y: num(a[5], 100) / 100 }; p.stage = Math.min(3, Math.max(1, num(a[6], 1)));
     p.hp = num(a[7], 8); p.maxHp = num(a[8], 8); p.down = a[9] === 1; p.flash = a[10] === 1 ? 0.05 : 0;
     const b = num(a[11]); p.branch = BRANCH_IDS[num(a[14])] || null;
-    p.parts = { horns: !!(b & 1), wings: !!(b & 2), cap: !!(b & 4), fin: !!(b & 8), crystals: !!(b & 16), tail: !!(b & 32), eyes: !!(b & 64), branch: p.branch };
+    p.parts = { horns: !!(b & 1), wings: !!(b & 2), cap: !!(b & 4), fin: !!(b & 8), crystals: !!(b & 16), tail: !!(b & 32), eyes: !!(b & 64), ears: !!(b & 128), frost: !!(b & 256), branch: p.branch };
     p.eatingVis = a[12] === 1; p.evolvingVis = a[13] === 1; p.slot = pr.c | 0;
     p.name = String(pr.n || p.name).slice(0, 14);
   }
@@ -167,6 +167,7 @@ export class Net {
       if (kind === 'hit') { const e = g.enemies.find(x => x.id === ev[2]); if (e) g.damage(e, Math.min(60, +ev[3] || 0), +ev[4] || 0, +ev[5] || 0, from, +ev[6] || 0); }
       else if (kind === 'eat' && from) g.remoteEat(from, ev[2]);
       else if (kind === 'chest') { g.openChest(); this.send('chest'); }
+      else if (kind === 'portal' && g.portal) g.enterPortal(from);
       return;
     }
     // from the host
@@ -182,7 +183,7 @@ export class Net {
   publish() {
     const g = this.g, p = g.localPlayers[0];
     if (!p) return;
-    const parts = g.partsFor(p), bits = (parts.horns ? 1 : 0) | (parts.wings ? 2 : 0) | (parts.cap ? 4 : 0) | (parts.fin ? 8 : 0) | (parts.crystals ? 16 : 0) | (parts.tail ? 32 : 0) | (parts.eyes ? 64 : 0);
+    const parts = g.partsFor(p), bits = (parts.horns ? 1 : 0) | (parts.wings ? 2 : 0) | (parts.cap ? 4 : 0) | (parts.fin ? 8 : 0) | (parts.crystals ? 16 : 0) | (parts.tail ? 32 : 0) | (parts.eyes ? 64 : 0) | (parts.ears ? 128 : 0) | (parts.frost ? 256 : 0);
     const pres = {
       v: 1, cd: this.code, h: this.isHost ? 1 : 0, n: this.name, c: this.mySlot | 0,
       p: [Math.round(p.x), Math.round(p.y), Math.round(p.lift), Math.round(p.sq * 100), Math.round(p.face.x * 100), Math.round(p.face.y * 100), p.stage, p.hp, p.maxHp,
@@ -201,23 +202,24 @@ export class Net {
   snapshot() {
     const g = this.g, R = v => Math.round(v);
     const near = (x, y, r) => g.players.some(p => Math.hypot(p.x - x, p.y - y) < r);
-    const list = g.enemies.filter(e => !e.dead && (e.type === 'golem' || near(e.x, e.y, 240)));
-    list.sort((a, b) => (a.type === 'golem' ? -1 : b.type === 'golem' ? 1 : 0));
+    const list = g.enemies.filter(e => !e.dead && (isBoss(e) || near(e.x, e.y, 240)));
+    list.sort((a, b) => (isBoss(a) ? -1 : isBoss(b) ? 1 : 0));
     const e = list.slice(0, 36).map(x => [x.id, TYPES.indexOf(x.type), R(x.x), R(x.y), x.face > 0 ? 1 : 0, Math.max(1, R(x.hp / x.maxHp * 100)),
       (x.daze > 0 ? 1 : 0) | (x.stun > 0 ? 2 : 0) | (x.flash > 0 ? 4 : 0) | (x.poison > 0 ? 8 : 0), R(x.lift || 0), Math.max(0, STATES.indexOf(x.state)), R(x.shakeX || 0)]);
     return {
       e, gt: [g.gate.open ? 1 : 0, R(g.gate.lift || 0)],
       o: g.orbs.filter(o => near(o.x, o.y, 220)).slice(0, 14).map(o => [R(o.x), R(o.y)]),
-      k: g.rocks.slice(0, 8).map(k => [R(k.sx), R(k.sy), R(k.tx), R(k.ty), R(k.t * 100), R(k.dur * 100)]),
+      k: g.rocks.slice(0, 10).map(k => [R(k.sx), R(k.sy), R(k.tx), R(k.ty), R(k.t * 100), R(k.dur * 100), k.img ? 1 : 0]),
       r: g.rings.filter(r => r.from === 'e').slice(0, 4).map(r => [R(r.x), R(r.y), R(r.r), R(r.max), R(r.speed)]),
-      q: g.shots.filter(s => s.from === 'e').slice(0, 12).map(s => [R(s.x), R(s.y), R(s.vx), R(s.vy), s.img === 'web' ? 1 : 0]),
-      ch: g.world.objects.find(o => o.kind === 'chest').opened ? 1 : 0, w: g.won ? 1 : 0
+      q: g.shots.filter(s => s.from === 'e').slice(0, 14).map(s => [R(s.x), R(s.y), R(s.vx), R(s.vy), s.img === 'web' ? 1 : s.img === 'frostbolt' ? 2 : 0]),
+      ch: g.world.objects.find(o => o.kind === 'chest').opened ? 1 : 0, w: g.won ? 1 : 0, z: g.zone
     };
   }
 
   applySnapshot(s) {
     const g = this.g;
     if (!s || !Array.isArray(s.e)) return;
+    if (Number.isInteger(s.z) && s.z !== g.zone && s.z >= 1 && s.z <= 2) { g.loadZone(s.z); this.snapIds = new Set(); this.prevBoss = null; this.prevGate = 0; return; }
     const ids = new Set();
     for (const a of s.e) {
       if (!Array.isArray(a)) continue;
@@ -225,14 +227,14 @@ export class Net {
       if (!type) continue;
       ids.add(id);
       let e = g.enemies.find(q => q.id === id);
-      if (!e) { e = g.makeEnemy(type, x, y); e.id = id; e.maxHp = type === 'golem' ? e.hp : ENEMIES[type].hp; g.enemies.push(e); }
+      if (!e) { e = g.makeEnemy(type, x, y); e.id = id; e.maxHp = ENEMIES[type].hp; g.enemies.push(e); }
       if (e.eatenBy) continue;
       e.tx = x; e.ty = y; e.face = face ? 1 : -1;
-      if (type === 'golem') { if (!this.bossMax) this.bossMax = ENEMIES.golem.hp; e.maxHp = Math.max(e.maxHp, ENEMIES.golem.hp); }
+      
       e.hp = e.maxHp * pct / 100; e.daze = fl & 1 ? 1 : 0; e.stun = fl & 2 ? 1 : 0; e.poison = fl & 8 ? 0.3 : 0;
       if (fl & 4) e.flash = Math.max(e.flash, 0.05);
       e.lift = lift; e.state = STATES[si] || 'idle'; e.shakeX = shx || 0;
-      if (type === 'golem') { g.boss = e; this.bossEvents(e); }
+      if (isBoss(e)) { g.boss = e; this.bossEvents(e); }
     }
     // gone from the host's list: killed, eaten, or just far away
     for (const e of g.enemies) if (!ids.has(e.id) && !e.eatenBy) {
@@ -249,9 +251,9 @@ export class Net {
       if (g.gate.lift > 0 && g.gate.lift < 26) g.shake = Math.max(g.shake, 1);
     }
     g.orbs = (s.o || []).map(([x, y]) => ({ x, y, vx: 0, vy: 0, v: 3, t: 1 }));
-    g.rocks = (s.k || []).map(([sx, sy, tx, ty, t, dur]) => ({ sx, sy, tx, ty, t: t / 100, dur: dur / 100 }));
+    g.rocks = (s.k || []).map(([sx, sy, tx, ty, t, dur, ic]) => ({ sx, sy, tx, ty, t: t / 100, dur: dur / 100, img: ic ? 'icicle' : null }));
     g.remoteRings = (s.r || []).map(([x, y, r, max]) => ({ x, y, r, max, col: C.d2, ground: true }));
-    g.remoteShots = (s.q || []).map(([x, y, vx, vy, w]) => ({ x, y, vx, vy, img: w ? 'web' : 'spit' }));
+    g.remoteShots = (s.q || []).map(([x, y, vx, vy, w]) => ({ x, y, vx, vy, img: ['spit', 'web', 'frostbolt'][w] || 'spit' }));
     if (s.ch === 1) g.openChest();
   }
 
@@ -260,9 +262,8 @@ export class Net {
     const g = this.g, prev = this.prevBoss;
     if (prev !== e.state) {
       if (e.state === 'wake') { sfx.roar(); g.shake = 6; g.events.push({ type: 'boss', on: true }); }
-      if (e.state === 'tired' && prev === 'slam' || e.state === 'slam') { sfx.slam(); g.shake = 9; }
-      if (e.state === 'tired' && prev !== 'slam') { sfx.slam(); g.shake = 9; }
-      if (e.state === 'final') g.events.push({ type: 'toast', text: 'The golem is broken. Get close and eat its core!' });
+      if (e.state === 'tired') { sfx.slam(); g.shake = 9; }
+      if (e.state === 'final') g.events.push({ type: 'toast', text: e.type === 'yeti' ? 'The yeti is worn out. Get close and eat it!' : 'The golem is broken. Get close and eat its core!' });
       if (prev === null && e.state !== 'sleep') g.events.push({ type: 'boss', on: true });
       this.prevBoss = e.state;
     }
@@ -274,7 +275,7 @@ export class Net {
     this.isHost = true; g.mode = 'host'; this.hostGone = 0;
     g.nextId = Math.max(g.nextId, ...g.enemies.map(e => e.id)) + 1000;
     for (const e of g.enemies) { e.x = e.tx ?? e.x; e.y = e.ty ?? e.y; e.hx = e.x; e.hy = e.y; e.zone = g.zoneOf(e.x, e.y); e.t = 0; if (e.state === 'dazed') e.daze = 3; }
-    if (!g.boss) { g.boss = g.makeEnemy('golem', g.world.pois.arena.x * 16 + 8, g.world.pois.arena.y * 16 + 4); g.boss.state = 'sleep'; g.enemies.push(g.boss); }
+    if (!g.boss && !g.won) { g.boss = g.makeEnemy(BOSS_OF_ZONE[g.zone], g.world.pois.arena.x * 16 + 8, g.world.pois.arena.y * 16 + 4); g.boss.state = 'sleep'; g.enemies.push(g.boss); }
     g.boss.maxHp = g.boss.maxHp || g.boss.hp;
     g.rocks = []; g.remoteRings = []; g.remoteShots = [];
     for (const e of g.enemies) if (!e.maxHp) e.maxHp = e.hp;

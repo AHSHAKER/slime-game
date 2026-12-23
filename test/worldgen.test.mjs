@@ -7,8 +7,8 @@ import { T } from '../src/core.js';
 let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } };
 
-for (const seed of [1337, 1, 42, 777, 2026]) {
-  const w = generateWorld(seed);
+for (const [seed, zone] of [[1337, 1], [1, 1], [42, 1], [777, 1], [2026, 1], [1337, 2], [42, 2], [9, 2]]) {
+  const w = generateWorld(seed, zone);
   const tileOf = o => w.get(Math.floor(o.x / T), Math.floor(o.y / T));
   const counts = {};
   for (const o of w.objects) {
@@ -35,7 +35,7 @@ for (const seed of [1337, 1, 42, 777, 2026]) {
     }
   }
   for (const [name, p] of Object.entries(w.pois)) if (name !== 'pond') ok(seen[p.y * w.w + p.x], `seed ${seed}: ${name} not reachable`);
-  if (seed === 1337) console.log('objects', JSON.stringify(counts));
+  if (seed === 1337) console.log('zone', zone, 'objects', JSON.stringify(counts));
 }
 console.log(fails ? `${fails} failures` : 'all world checks pass');
 process.exit(fails ? 1 : 0);

@@ -87,6 +87,10 @@ const other = hosts[0] === B ? C : B;
 step(1);
 ok(other.enemies.length > 0, 'the other client now draws the new host\'s enemies');
 
+// the zone change follows the host
+const host = hosts[0];
+host.loadZone(2); step(1);
+ok(other.zone === 2 && other.world.theme === 'frost', 'when the host goes to Frostfen, the client follows');
 ok(maxSize <= 4096, `presence stays under the 4 KiB limit (largest ${maxSize} bytes)`);
 console.log(fails ? `${fails} failures` : 'all online checks pass');
 process.exit(fails ? 1 : 0);

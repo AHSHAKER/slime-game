@@ -44,6 +44,7 @@ Served anywhere else, rooms only link tabs of the same browser (handy for testin
 - **Evolution branches:** your stage 2 form follows the enemy you ate most: Spore, Horned, Winged, Tide, Silk or Scale slime. Each makes its own skill 40% stronger and adds a perk.
 - **Evolve:** eating and essence orbs fill the bar. At full you become a big slime with more hearts, and the gate to the hollow opens. Eating the golem's core makes everyone a crystal slime.
 - **Co-op:** a downed slime turns into a puddle; stand next to it to revive. If everyone is down, you reform at the rebirth crystal, which also heals you.
+- **Frostfen (zone 2):** after the golem, a portal opens where it stood. Frostfen is a snowy zone with a frozen lake you slide on, snow wolves (Pounce) and frost wisps (Frost Breath). Beat 12 creatures to crack the ice gate, then face the yeti, eaten for Blizzard.
 - **Golem:** it slams (jump or fly over the shockwave), throws boulders (watch the red marks), and calls pebble minions. Hit it hard while it rests after a slam.
 
 ## Code

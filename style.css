@@ -43,7 +43,7 @@ body { display: grid; place-items: center; font: 16px/1.4 "Pixelify Sans", monos
 @keyframes bn { 0% { opacity: 0; margin-top: .6em; } 10% { opacity: 1; margin-top: 0; } 85% { opacity: 1; } 100% { opacity: 0; } }
 #toast { left: 50%; bottom: 3%; transform: translateX(-50%); max-width: 46em; text-align: center; font-size: .9em; opacity: 0; transition: opacity .3s; }
 #toast.on { opacity: 1; }
-.boss { left: 50%; top: 3%; transform: translateX(-50%); width: 24em; text-align: center; }
+.boss { left: 50%; bottom: 12%; transform: translateX(-50%); width: 24em; text-align: center; }
 .boss b { color: #ffd0d0; font-size: .95em; }
 .boss s { display: block; height: .55em; margin-top: .3em; background: #262b44; box-shadow: 0 0 0 .1em var(--ink); text-decoration: none; }
 .boss i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #9e2835, #e43b44); transition: width .2s; }

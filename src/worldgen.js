@@ -3,18 +3,31 @@
 
 import { rng, noise2, T } from './core.js';
 
-export const TILE = { DEEP: 0, WATER: 1, SAND: 2, GRASS: 3, PATH: 4, STONE: 5, CLIFF: 6, CAVE: 7, FOREST: 8, BRIDGE: 9 };
-const { DEEP, WATER, SAND, GRASS, PATH, STONE, CLIFF, CAVE, FOREST, BRIDGE } = TILE;
+export const TILE = { DEEP: 0, WATER: 1, SAND: 2, GRASS: 3, PATH: 4, STONE: 5, CLIFF: 6, CAVE: 7, FOREST: 8, BRIDGE: 9, ICE: 10 };
+const { DEEP, WATER, SAND, GRASS, PATH, STONE, CLIFF, CAVE, FOREST, BRIDGE, ICE } = TILE;
+
+// Where things go in each zone. Zone 1 is the green valley, zone 2 the snowy Frostfen.
+const LAYOUTS = {
+  1: { theme: 'green', spawn: { x: 40, y: 35 }, pond: { x: 17, y: 34 }, pondR: 7.5, stream: true, frozen: false, ruins: [55, 23, 74, 38], wallSide: 'left',
+    field: { x: 62, y: 50 }, grove: { x: 12, y: 52 },
+    paths: [[{ x: 41, y: 24 }, { x: 40, y: 11.5 }], [{ x: 31, y: 35 }, { x: 26.5, y: 34 }], [{ x: 50, y: 33 }, { x: 56, y: 30 }], [{ x: 39, y: 46 }, { x: 28, y: 52 }, { x: 10, y: 54 }], [{ x: 50, y: 46 }, { x: 62, y: 50 }]] },
+  2: { theme: 'frost', spawn: { x: 40, y: 47 }, pond: { x: 56, y: 31 }, pondR: 9.5, stream: false, frozen: true, ruins: [6, 19, 25, 33], wallSide: 'right',
+    field: { x: 66, y: 51 }, grove: { x: 13, y: 50 },
+    paths: [[{ x: 41, y: 30 }, { x: 40, y: 11.5 }], [{ x: 47, y: 41 }, { x: 52, y: 40 }], [{ x: 30, y: 40 }, { x: 24, y: 27 }], [{ x: 52, y: 53 }, { x: 66, y: 51 }], [{ x: 30, y: 53 }, { x: 13, y: 50 }]] }
+};
 
 export const MAP_W = 80, MAP_H = 60;
 
 export const isWater = t => t === WATER || t === DEEP;
+export const isIce = t => t === ICE;
 export const isGreen = t => t === GRASS || t === FOREST;
 
 // Tiles a slime can never cross. Deep water needs wings.
 export const blocksWalk = t => t === CLIFF || t === DEEP || t < 0;
 
-export function generateWorld(seed = 1337) {
+export function generateWorld(seed = 1337, zone = 1) {
+  const L = LAYOUTS[zone] || LAYOUTS[1];
+  seed = seed + (zone - 1) * 7919;
   const W = MAP_W, H = MAP_H;
   const R = rng(seed), n = noise2(seed), n2 = noise2(seed + 11), n3 = noise2(seed + 23);
   const tiles = new Uint8Array(W * H).fill(GRASS);
@@ -22,9 +35,10 @@ export function generateWorld(seed = 1337) {
   const get = (x, y) => inb(x, y) ? tiles[y * W + x] : -1;
   const set = (x, y, v) => { if (inb(x, y)) tiles[y * W + x] = v; };
 
+  const [rx0, ry0, rx1, ry1] = L.ruins;
   const pois = {
-    spawn: { x: 40, y: 35 }, pond: { x: 17, y: 34 }, ruins: { x: 64, y: 30 },
-    gate: { x: 40, y: 10 }, arena: { x: 40, y: 5 }, field: { x: 62, y: 50 }, grove: { x: 12, y: 52 }
+    spawn: L.spawn, pond: L.pond, ruins: { x: Math.floor((rx0 + rx1) / 2), y: Math.floor((ry0 + ry1) / 2) },
+    gate: { x: 40, y: 10 }, arena: { x: 40, y: 5 }, field: L.field, grove: L.grove
   };
 
   // 1. Cliffs along the north edge, with the boss hollow carved inside.
@@ -42,19 +56,21 @@ export function generateWorld(seed = 1337) {
   for (let y = 6; y < 11; y++) for (let x = 38; x <= 41; x++) set(x, y, CAVE);
 
   // 2. The pond, deep in the middle, and a stream running south from it.
-  for (let y = 22; y < 48; y++) for (let x = 2; x < 34; x++) {
+  for (let y = pois.pond.y - 14; y < pois.pond.y + 14; y++) for (let x = pois.pond.x - 16; x < pois.pond.x + 17; x++) {
+    if (get(x, y) !== GRASS) continue;
     const d = Math.hypot(x + 0.5 - pois.pond.x, (y + 0.5 - pois.pond.y) * 1.25);
-    const r = 7.5 + (n(x * 0.21, y * 0.21) - 0.5) * 6;
-    if (d < r) set(x, y, d < r * 0.5 ? DEEP : WATER);
+    const r = L.pondR + (n(x * 0.21, y * 0.21) - 0.5) * 6;
+    // a frozen lake is solid ice in the middle, with a ring of open water at the edge
+    if (d < r) set(x, y, L.frozen ? (d < r * 0.78 ? ICE : WATER) : d < r * 0.5 ? DEEP : WATER);
   }
-  for (let y = 38; y < H; y++) {
+  if (L.stream) for (let y = 38; y < H; y++) {
     const cx = Math.round(19 + Math.sin(y * 0.23) * 2.6 + (n(3.7, y * 0.2) - 0.5) * 2);
     for (let x = cx; x < cx + 2; x++) if (get(x, y) !== DEEP) set(x, y, WATER);
   }
 
   // 3. Ruins: worn stone floor in the east.
-  for (let y = 23; y < 38; y++) for (let x = 55; x < 74; x++) {
-    const edge = Math.min(x - 55, 73 - x, y - 23, 37 - y);
+  for (let y = ry0; y < ry1; y++) for (let x = rx0; x < rx1; x++) {
+    const edge = Math.min(x - rx0, rx1 - 1 - x, y - ry0, ry1 - 1 - y);
     if (edge > 2 || n2(x * 0.35, y * 0.35) > 0.25 + (2 - edge) * 0.12) set(x, y, STONE);
   }
 
@@ -75,11 +91,7 @@ export function generateWorld(seed = 1337) {
     }
   };
   const S = pois.spawn;
-  carve([S, { x: 41, y: 24 }, { x: 40, y: 11.5 }]);
-  carve([S, { x: 31, y: 35 }, { x: 26.5, y: 34 }]);
-  carve([S, { x: 50, y: 33 }, { x: 56, y: 30 }]);
-  carve([S, { x: 39, y: 46 }, { x: 28, y: 52 }, { x: 10, y: 54 }]);
-  carve([S, { x: 50, y: 46 }, { x: 62, y: 50 }]);
+  for (const path of L.paths) carve([S, ...path]);
 
   // 5. Sand around every bit of water, with a few wider beaches.
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -156,11 +168,13 @@ export function generateWorld(seed = 1337) {
 
   // Ruins: pillars, broken walls and the old slime idol.
   const ruin = (kind, tx, ty, extra) => { if (get(tx, ty) === STONE) add(kind, tx * T + 8, ty * T + 14, extra); };
-  for (const [tx, ty] of [[58, 26], [62, 26], [66, 26], [70, 26], [58, 34], [62, 34], [66, 34], [70, 34]]) ruin('pillar', tx, ty, { r: 6, h: 14 + R.int(18) });
-  for (let tx = 57; tx < 72; tx++) if (R() < 0.6) ruin('wall', tx, 24, { r: 7, broken: R() < 0.35 });
-  for (let ty = 26; ty < 35; ty++) if (R() < 0.55 && ty !== 30 && ty !== 31) ruin('wall', 56, ty, { r: 7, broken: R() < 0.35, side: 1 });
-  ruin('idol', 64, 30, { r: 8 });
-  add('chest', 70.5 * T, 31 * T, { r: 6 });
+  for (const dx of [3, 7, 11, 15]) for (const dy of [3, 11]) ruin('pillar', rx0 + dx, ry0 + dy, { r: 6, h: 14 + R.int(18) });
+  const cy = pois.ruins.y;
+  for (let tx = rx0 + 2; tx < rx1 - 2; tx++) if (R() < 0.6) ruin('wall', tx, ry0 + 1, { r: 7, broken: R() < 0.35 });
+  const wx = L.wallSide === 'left' ? rx0 + 1 : rx1 - 2;
+  for (let ty = ry0 + 3; ty < ry1 - 3; ty++) if (R() < 0.55 && Math.abs(ty - cy) > 1) ruin('wall', wx, ty, { r: 7, broken: R() < 0.35, side: 1 });
+  ruin('idol', pois.ruins.x, cy, { r: 8 });
+  add('chest', (L.wallSide === 'left' ? rx1 - 3.5 : rx0 + 3.5) * T, (cy + 1) * T, { r: 6 });
 
   // Spawn meadow: the rebirth crystal and a signpost.
   add('shrine', S.x * T + 8, S.y * T + 4, { r: 7 });
@@ -177,14 +191,14 @@ export function generateWorld(seed = 1337) {
   }
 
   return {
-    w: W, h: H, tiles, objects, pois, seed,
+    w: W, h: H, tiles, objects, pois, seed, zone, theme: L.theme,
     get, set,
     treeTileOk,
     zoneAt(tx, ty) {
       const t = get(tx, ty);
       if (t === CAVE || (t === CLIFF && ty < 10 && tx > 25 && tx < 55)) return 'hollow';
-      if (Math.hypot(tx - pois.pond.x, ty - pois.pond.y) < 13 || (tx < 26 && ty > 38 && Math.abs(tx - 20) < 5)) return 'pond';
-      if (tx > 52 && ty > 21 && ty < 40) return 'ruins';
+      if (Math.hypot(tx - pois.pond.x, ty - pois.pond.y) < 13 || (L.stream && tx < 26 && ty > 38 && Math.abs(tx - 20) < 5)) return 'pond';
+      if (tx > rx0 - 3 && tx < rx1 + 2 && ty > ry0 - 2 && ty < ry1 + 2) return 'ruins';
       if (Math.hypot(tx - pois.field.x, ty - pois.field.y) < 12) return 'field';
       if (t === FOREST) return 'forest';
       return 'meadow';
@@ -192,6 +206,14 @@ export function generateWorld(seed = 1337) {
   };
 }
 
+export const ZONE_NAMES_2 = {
+  meadow: ['Snowfield', 'Snow wolves hunt in packs'],
+  pond: ['Frozen lake', 'Slippery ice. Frost wisps drift above it'],
+  ruins: ['Ice temple', 'Old halls, frozen solid'],
+  field: ['Wolf den', 'Stay together'],
+  forest: ['Pinewood', 'Frost wisps glow between the trees'],
+  hollow: ["Yeti's cave", 'Something huge is snoring']
+};
 export const ZONE_NAMES = {
   meadow: ['Sunny meadow', 'Mushrooms and boars roam here'],
   pond: ['Whispering pond', 'Frogs spit water. Deep water needs wings'],

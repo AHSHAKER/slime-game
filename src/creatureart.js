@@ -150,6 +150,20 @@ export function drawSlime(g, pal, cx, cy, o) {
     finRows.forEach(([a, b, l]) => { px(g, C.w2, fx + a, fy + b, l, 1); });
     px(g, C.wh, fx + 1, fy - 2); if (boost('frog') > 1) px(g, C.w0, fx + 3, fy - 1, 2, 1);
   }
+  // wolf ears
+  if (parts.ears) {
+    const big = boost('wolf') > 1, ey = Y0 - Math.round(h * 0.75);
+    for (const s of [-1, 1]) {
+      const ex2 = X0 + s * Math.round(w * 0.5), rows = big ? ['.e.', 'eie', 'eie', 'eee'] : ['e', 'e'];
+      rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') px(g, ch === 'i' ? C.pk : '#c0cbdc', ex2 - (r.length >> 1) + i, ey - rows.length + j); }));
+      px(g, C.ink, ex2, ey - rows.length - 1);
+    }
+  }
+  // frost: a floating ring of snowflakes
+  if (parts.frost) {
+    const n = boost('wisp') > 1 ? 5 : 3;
+    for (let m = 0; m < n; m++) { const a = t * 1.2 + m * 6.28 / n, fx = Math.round(cx + Math.cos(a) * (w + 3)), fy = Math.round(by - h * 1.6 + Math.sin(a) * 2); px(g, '#bfe6ff', fx - 1, fy, 3, 1); px(g, '#bfe6ff', fx, fy - 1, 1, 3); px(g, C.wh, fx, fy); }
+  }
   // spider eyes: a row of small extra eyes
   if (parts.eyes && boost('spider') > 1) {
     const n = boost('spider') > 1 ? 4 : 2, ey2 = Y0 - Math.round(h * 0.45);
@@ -218,6 +232,25 @@ export function buildEnemyArt() {
   const sleepRows = golemRows.map(r => r.replace(/c/g, 'd'));
   A.golemSleep = sprite(sleepRows, gp);
 
+  const wp = { e: '#c0cbdc', l: '#ffffff', k: C.ink, n: C.ink, w: '#eef6ff', t: '#8b9bb4', d: '#5a6988' };
+  A.wolf = two(
+    sprite(['..e.e...........', '.eeee.......ttt.', 'wkeeeeeeeeeeet..', 'neeeeeeeeeeeee..', '.wllleeeeeeeee..', '..dd.dd....dd.dd'], wp),
+    sprite(['..e.e...........', '.eeee........ttt', 'wkeeeeeeeeeeet..', 'neeeeeeeeeeeee..', '.wllleeeeeeeee..', '...dd.dd..dd.dd.'], wp));
+  const ip = { c: '#2ce8f5', w: '#bfe6ff', b: C.ink, l: C.wh };
+  A.wisp = two(
+    sprite(['...cccc...', '..cwlwwc..', '.cwwbwbwc.', '.cwwwwwwc.', '..cwwwwc..', '...cwwc...', '....cc....', '...c..c...'], ip, false),
+    sprite(['...cccc...', '..cwlwwc..', '.cwwbwbwc.', '.cwwwwwwc.', '..cwwwwc..', '...cwwc...', '...c.cc...', '....c..c..'], ip, false));
+  const yp = { w: '#eef6ff', s: '#b7d6f2', f: '#7fa6cf', k: C.ink, m: '#2c3a52', t: C.wh, h: '#4d75a3', e: '#2ce8f5' };
+  const yeti = ['.......wwwwwww........', '.....wwwwwwwwwww......', '....wwwfffffffwww.....', '....wwfefffffefww.....', '....wwfffffffffww.....', '....wwffmmmmmffww.....',
+    '..wwwwwfftfftffwwww...', '.wwwwwwwwwwwwwwwwwww..', 'wwswwwwwwwwwwwwwwwswww', 'wswwwwwwwwwwwwwwwwwsww', 'wwwww.wwwwswwwwww.wwww', '.hhh..wwwwwwwwwww..hhh',
+    '......wwwwwwwwwww.....', '......wwwww.wwwww.....', '.....swwww...wwwws....', '.....hhhhh...hhhhh....'];
+  const yetiB = yeti.slice(0, 13).concat(['......wwwww.wwwww.....', '......swwww..wwwws....', '......hhhhh..hhhhh....']);
+  A.yeti = two(sprite(yeti, yp), sprite(yetiB, yp));
+  A.yetiSleep = sprite(yeti.map(r => r.replace(/e/g, 'f')), yp);
+  A.icicle = sprite(['wcw', 'wcw', '.c.', '.c.'], { w: '#eef6ff', c: '#8ec5ec' });
+  A.frostbolt = sprite(['.c.', 'cwc', '.c.'], { c: '#2ce8f5', w: C.wh });
+  A.shardIce = sprite(['w', 'c'], { w: C.wh, c: '#8ec5ec' }, false);
+
   A.pebble = two(
     sprite(['.sss.', 'slcss', 'sssds', '.d.d.'], { s: C.s2, l: C.s3, d: C.s1, c: C.w2 }),
     sprite(['.sss.', 'slcss', 'sssds', 'd...d'], { s: C.s2, l: C.s3, d: C.s1, c: C.w2 }));
@@ -243,6 +276,9 @@ export function skillIcons() {
     water: url(sprite(['...w...', '..wlw..', '.wwlww.', 'wwwwwww', 'wwwwwww', '.wwwww.'], { w: C.w1, l: C.wh })),
     web: url(sprite(['w..w..w', '.w.w.w.', '..www..', 'wwwlwww', '..www..', '.w.w.w.', 'w..w..w'], { w: '#e8e8f0', l: C.mag }, false)),
     tail: url(sprite(['....ggg', '...gl..', '..gl...', '.gl....', 'gg.....', 'g......'], { g: '#d9a441', l: '#f2d27a' })),
+    pounce: url(sprite(['s.s.s..', 's.s.s..', '.s.s.s.', '.s.s.s.', '..s.s.s', '..s.s.s'], { s: C.wh })),
+    frost: url(sprite(['...c...', '.c.c.c.', '..ccc..', 'cccwccc', '..ccc..', '.c.c.c.', '...c...'], { c: '#2ce8f5', w: C.wh }, false)),
+    blizzard: url(sprite(['..cccc..', '.cwwwwc.', 'cwwwwwwc', '.cccccc.', 'w.w..w.w', '.w..w..w'], { c: '#8ec5ec', w: C.wh })),
     crystal: url(sprite(['..c..', '.clc.', '.clc.', 'cclcc', 'clccc', '.ccc.'], { c: C.vio, l: C.lil })),
     lock: url(sprite(['.sss.', 's...s', 'sssss', 'ssdss', 'sssss'], { s: C.s2, d: C.s0 })),
     heart: url(sprite(['.rr.rr.', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], { r: C.red, w: C.pk })),

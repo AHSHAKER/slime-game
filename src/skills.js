@@ -8,9 +8,12 @@ export const SKILLS = {
   water: { name: 'Water Bullet', cd: 0.55, desc: 'Shoot a fast water bullet' },
   web: { name: 'Web Shot', cd: 1.1, desc: 'Sticky web that roots an enemy in place' },
   tail: { name: 'Tail Whip', cd: 1.2, desc: 'Spin and knock back everything around you' },
+  pounce: { name: 'Pounce', cd: 1.6, desc: 'Leap onto the nearest enemy and bite' },
+  frost: { name: 'Frost Breath', cd: 1.4, desc: 'A cone of ice shards that freezes enemies' },
+  blizzard: { name: 'Blizzard', cd: 7, desc: 'A storm that follows you and hits everything near' },
   crystal: { name: 'Crystal Shards', cd: 2.4, desc: 'Burst of crystal shards all around' }
 };
-export const SKILL_ORDER = ['bounce', 'spore', 'horn', 'wings', 'water', 'web', 'tail', 'crystal'];
+export const SKILL_ORDER = ['bounce', 'spore', 'horn', 'wings', 'water', 'web', 'tail', 'pounce', 'frost', 'crystal', 'blizzard'];
 
 // What each enemy is like, and which skill you steal by eating it.
 export const ENEMIES = {
@@ -21,16 +24,30 @@ export const ENEMIES = {
   spider: { hp: 8, r: 5, speed: 40, dmg: 1, essence: 14, skill: 'web', name: 'Web spider' },
   lizard: { hp: 10, r: 6, speed: 32, dmg: 2, essence: 16, skill: 'tail', name: 'Sand lizard' },
   pebble: { hp: 4, r: 4, speed: 34, dmg: 1, essence: 4, skill: null, name: 'Pebble' },
-  golem: { hp: 240, r: 18, speed: 22, dmg: 2, essence: 0, skill: 'crystal', name: 'Stone golem' }
+  golem: { hp: 240, r: 18, speed: 22, dmg: 2, essence: 0, skill: 'crystal', name: 'Stone golem', boss: true, tip: 'Jump over its shockwaves. Hit it hard while it rests' },
+  wolf: { hp: 12, r: 6, speed: 46, dmg: 2, essence: 18, skill: 'pounce', name: 'Snow wolf' },
+  wisp: { hp: 6, r: 5, speed: 34, dmg: 1, essence: 14, skill: 'frost', name: 'Frost wisp', flies: true },
+  yeti: { hp: 340, r: 18, speed: 26, dmg: 3, essence: 0, skill: 'blizzard', name: 'Yeti', boss: true, tip: 'Dodge its charge into a wall, then hit it while it is dizzy' }
 };
 
 export const SPAWNS = {
-  meadow: [['mushroom', 3], ['boar', 2]],
-  forest: [['mushroom', 4], ['spider', 3]],
-  pond: [['frog', 5]],
-  ruins: [['bat', 4], ['lizard', 3]],
-  field: [['boar', 4], ['mushroom', 2]]
+  1: {
+    meadow: [['mushroom', 3], ['boar', 2]],
+    forest: [['mushroom', 4], ['spider', 3]],
+    pond: [['frog', 5]],
+    ruins: [['bat', 4], ['lizard', 3]],
+    field: [['boar', 4], ['mushroom', 2]]
+  },
+  2: {
+    meadow: [['wolf', 3]],
+    forest: [['wisp', 2], ['spider', 2]],
+    pond: [['wisp', 4]],
+    ruins: [['bat', 3], ['wisp', 1]],
+    field: [['wolf', 5]]
+  }
 };
+export const BOSS_OF_ZONE = { 1: 'golem', 2: 'yeti' };
+export const isBoss = e => !!(ENEMIES[e.type] && ENEMIES[e.type].boss);
 
 export const STAGE_NAMES = { 1: 'Slime', 2: 'Big slime', 3: 'Crystal slime' };
 
@@ -41,7 +58,9 @@ export const BRANCHES = {
   bat: { name: 'Winged slime', skill: 'wings', perk: 'Faster, and the screech stuns longer' },
   frog: { name: 'Tide slime', skill: 'water', perk: 'Water bullets pierce and hit harder' },
   spider: { name: 'Silk slime', skill: 'web', perk: 'Web Shot fires three webs' },
-  lizard: { name: 'Scale slime', skill: 'tail', perk: 'Wider Tail Whip and an extra heart' }
+  lizard: { name: 'Scale slime', skill: 'tail', perk: 'Wider Tail Whip and an extra heart' },
+  wolf: { name: 'Fang slime', skill: 'pounce', perk: 'Pounce reaches farther and bites harder' },
+  wisp: { name: 'Frost slime', skill: 'frost', perk: 'Frost Breath fires twice the shards' }
 };
 export const BRANCH_KEYS = Object.keys(BRANCHES);
 export function stageName(p) {
