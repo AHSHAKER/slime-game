@@ -159,6 +159,19 @@ export function drawSlime(g, pal, cx, cy, o) {
       px(g, C.ink, ex2, ey - rows.length - 1);
     }
   }
+  // imp flame on the head
+  if (parts.flame) {
+    const fx = X0 - Math.round(w * 0.2), fy = Y0 - Math.round(h * 0.95), big = boost('imp') > 1, fl = Math.sin(t * 12) > 0 ? 1 : 0;
+    const rows = big ? ['..y..', '.yoy.', 'yooo' + (fl ? 'y' : '.'), '.ooo.'] : ['.y.', 'yoy', '.o.'];
+    rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') px(g, ch === 'y' ? C.yel : C.org, fx + i - (r.length >> 1) + (j === 0 ? fl : 0), fy - rows.length + j); }));
+  }
+  // beetle shell plates on the back
+  if (parts.shell) {
+    const big = boost('beetle') > 1, sy = Y0 - Math.round(h * 0.2);
+    for (let i = -1; i <= 1; i++) { const sx2 = X0 + i * Math.round(w * 0.45); px(g, C.ink, sx2 - 2, sy - 3, 5, big ? 4 : 3); px(g, '#5a4a66', sx2 - 1, sy - 2, 3, big ? 2 : 1); if (big) px(g, C.org, sx2, sy - 2); }
+  }
+  // shell guard bubble
+  if (parts.guard) { g.globalAlpha = 0.5; g.strokeStyle = '#f77622'; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, by - h, w + 5, h + 5, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
   // frost: a floating ring of snowflakes
   if (parts.frost) {
     const n = boost('wisp') > 1 ? 5 : 3;
@@ -247,6 +260,23 @@ export function buildEnemyArt() {
   const yetiB = yeti.slice(0, 13).concat(['......wwwww.wwwww.....', '......swwww..wwwws....', '......hhhhh..hhhhh....']);
   A.yeti = two(sprite(yeti, yp), sprite(yetiB, yp));
   A.yetiSleep = sprite(yeti.map(r => r.replace(/e/g, 'f')), yp);
+  const mp2 = { r: '#e43b44', d: '#9e2835', h: '#feae34', k: C.ink, y: '#fee761', w: '#3e2731' };
+  A.imp = two(
+    sprite(['h......h', 'hh....hh', '.rrrrrr.', 'rryrryrr', 'rrrrrrrr', '.rrkkrr.', 'w.rrrr.w', '..r..r..'], mp2),
+    sprite(['h......h', 'hh....hh', '.rrrrrr.', 'rryrryrr', 'rrrrrrrr', '.rrkkrr.', '.wrrrrw.', '.r....r.'], mp2));
+  const bp2 = { s: '#2a2034', l: '#3e3248', o: '#f77622', y: '#feae34', k: C.ink, d: '#160c0e' };
+  A.beetle = two(
+    sprite(['...ssssss...', '..slllllss..', '.slosllosls.', 'kslllllllsso', 'yssllollsss.', '.ssssssssss.', '.d.d.d.d.d..'], bp2),
+    sprite(['...ssssss...', '..slllllss..', '.slosllosls.', 'kslllllllsso', 'yssllollsss.', '.ssssssssss.', '..d.d.d.d.d.'], bp2));
+  const dp = { r: '#9e2835', l: '#e43b44', o: '#f77622', y: '#fee761', k: C.ink, w: '#5e1a26', b: '#feae34' };
+  const drake = ['ww....................ww', 'www......rrrrr......www', 'wwww...rrlllrrr...wwwww', 'wwwwwrrlylllylrrwwwwwww', '.wwwwrrllllllllrwwwww..', '..wwwrrlkkkkkllrrwww...',
+    '...wrrrrlbblbbrrrrw....', '....rrrllllllllrrr.....', '...rrrllooooooolrrr....', '...rrlloooooooollrr....', '....rrlloooooollrr.....', '.....rrllllllllrr......',
+    '......rrr....rrr.......', '.....rrr......rrr......', '....yy..........yy.....'];
+  const drakeB = drake.map((r, j) => j < 5 ? r.replace(/w/g, j % 2 ? '.' : 'w') : r);
+  A.drake = two(sprite(drake, dp), sprite(drakeB, dp));
+  A.drakeSleep = sprite(drake.map(r => r.replace(/y/g, 'r')), dp);
+  A.fireball = sprite(['.yy.', 'yoyo', 'oyoo', '.oo.'], { y: '#fee761', o: '#f77622' });
+  A.ember = sprite(['.o.', 'oyo', '.o.'], { o: '#e4572e', y: '#feae34' });
   A.icicle = sprite(['wcw', 'wcw', '.c.', '.c.'], { w: '#eef6ff', c: '#8ec5ec' });
   A.frostbolt = sprite(['.c.', 'cwc', '.c.'], { c: '#2ce8f5', w: C.wh });
   A.shardIce = sprite(['w', 'c'], { w: C.wh, c: '#8ec5ec' }, false);
@@ -278,6 +308,9 @@ export function skillIcons() {
     tail: url(sprite(['....ggg', '...gl..', '..gl...', '.gl....', 'gg.....', 'g......'], { g: '#d9a441', l: '#f2d27a' })),
     pounce: url(sprite(['s.s.s..', 's.s.s..', '.s.s.s.', '.s.s.s.', '..s.s.s', '..s.s.s'], { s: C.wh })),
     frost: url(sprite(['...c...', '.c.c.c.', '..ccc..', 'cccwccc', '..ccc..', '.c.c.c.', '...c...'], { c: '#2ce8f5', w: C.wh }, false)),
+    fireball: url(sprite(['...yy..', '..yoyy.', '.yooyoy', 'yoooooy', '.oooooo', '..ooooo', '...ooo.'], { y: '#fee761', o: '#f77622' })),
+    shell: url(sprite(['..sss..', '.slsls.', 'slsssls', 'sssssss', '.ssssss'], { s: '#5a4a66', l: '#f77622' })),
+    inferno: url(sprite(['.o.o.o.', 'oyoyoyo', 'yooooyo', 'o.....o', 'yooooyo', 'oyoyoyo'], { y: '#fee761', o: '#e4572e' })),
     blizzard: url(sprite(['..cccc..', '.cwwwwc.', 'cwwwwwwc', '.cccccc.', 'w.w..w.w', '.w..w..w'], { c: '#8ec5ec', w: C.wh })),
     crystal: url(sprite(['..c..', '.clc.', '.clc.', 'cclcc', 'clccc', '.ccc.'], { c: C.vio, l: C.lil })),
     lock: url(sprite(['.sss.', 's...s', 'sssss', 'ssdss', 'sssss'], { s: C.s2, d: C.s0 })),

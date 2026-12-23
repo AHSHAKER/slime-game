@@ -92,5 +92,49 @@ const yb = g.boss; p.x = yb.x - 10; p.y = yb.y; p.eating = null; p.leap = p.dash
 g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.won && p.skills.includes('blizzard'), 'eating the yeti clears Frostfen and gives Blizzard');
 q2: { const q = g.players[1]; q.cd.blizzard = 0; if (!q.skills.includes('blizzard')) q.skills.push('blizzard'); g.useSkill(q, 'blizzard'); for (let i = 0; i < 60 * 4; i++) g.update(dt, [{}, {}]); ok(Number.isFinite(q.x), 'Blizzard runs'); }
+// 7. the second portal leads to the Ember caves
+ok(!!g.portal, 'a portal opens after the yeti');
+for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+p.x = g.portal.x; p.y = g.portal.y + 2; p.down = false; p.eating = null;
+g.update(dt, [{}, {}]);
+ok(g.zone === 3 && g.world.theme === 'ember', 'the second portal goes to the Ember caves');
+ok(g.enemies.some(e => e.type === 'imp') && g.enemies.some(e => e.type === 'beetle'), 'imps and beetles live in the Ember caves');
+ok(g.boss && g.boss.type === 'drake', 'the drake waits in its nest');
+{ // beetles shrug off half of a hit unless stunned
+  const bt = g.enemies.find(e => e.type === 'beetle'), hp0 = bt.hp; g.damage(bt, 4, 0, 0, p); ok(Math.abs(hp0 - bt.hp - 2) < 0.01, 'beetle armour halves damage');
+  bt.stun = 1; const hp1 = bt.hp; g.damage(bt, 4, 0, 0, p); ok(Math.abs(hp1 - bt.hp - 4) < 0.01, 'a stunned beetle takes full damage');
+}
+{ // lava burns a walker, not a flyer
+  const q = g.players[1]; let lava = null;
+  for (let y = 0; y < g.world.h && !lava; y++) for (let x = 0; x < g.world.w; x++) if (g.world.get(x, y) === 1) { lava = { x: x * T + 8, y: y * T + 8 }; break; }
+  ok(!!lava, 'the Ember caves have shallow lava');
+  q.skills = q.skills.filter(k => k !== 'wings'); q.x = lava.x; q.y = lava.y; q.hp = q.maxHp; q.inv = 0; q.down = false;
+  const h0 = q.hp; for (let i = 0; i < 60; i++) { q.x = lava.x; q.y = lava.y; g.update(dt, [{}, {}]); } g.events.length = 0;
+  ok(q.hp < h0, 'walking in lava hurts');
+}
+for (const k of ['fireball', 'shell', 'inferno']) { const q = g.players[0]; if (!q.skills.includes(k)) q.skills.push(k); q.cd[k] = 0; g.useSkill(q, k); for (let i = 0; i < 60; i++) g.update(dt, [{}, {}]); g.events.length = 0; }
+ok(Number.isFinite(p.x) && p.parts.flame && p.parts.shell, 'Fireball, Shell Guard and Inferno run and show on the slime');
+{ const q = g.players[0]; q.guard = 2; q.inv = 0; q.hp = 10; q.down = false; q.eating = null; q.evolving = 0; g.hurtPlayer(q, 2, q.x + 5, q.y); ok(q.hp === 9, 'Shell Guard halves damage'); q.guard = 0; }
+for (let k = 0; k < 10; k++) g.countKill();
+for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+ok(g.gate.open, 'beating 10 creatures opens the basalt gate');
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
+frames = 0; const seen = new Set();
+while (g.boss.state !== 'final' && frames < 60 * 300) {
+  frames++; seen.add(g.boss.state);
+  const inp = g.players.map(q => {
+    const b = g.boss, a = Math.atan2(b.y - q.y, b.x - q.x), d = Math.hypot(b.x - q.x, b.y - q.y);
+    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = q.skills.indexOf(frames % 90 < 45 ? 'water' : 'fireball');
+    if (q.down) { q.down = false; q.hp = q.maxHp; }
+    return { x: d > 50 ? Math.cos(a) : 0, y: d > 50 ? Math.sin(a) : 0, attack: frames % 8 === 0 };
+  });
+  g.update(dt, inp); g.events.length = 0;
+}
+ok(['breath', 'dive', 'rain', 'tired'].every(s => seen.has(s)), `the drake uses breath, dive and fire rain (${[...seen]})`);
+ok(g.boss.state === 'final', `the drake can be worn out (${(frames / 60).toFixed(0)} s)`);
+const db = g.boss; p.x = db.x - 10; p.y = db.y; p.eating = null; p.leap = p.dash = null; p.evolving = 0; p.down = false;
+g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+ok(g.won && p.skills.includes('inferno'), 'eating the drake clears the Ember caves and gives Inferno');
+ok(!g.portal || g.zone === 3, 'no portal after the last zone');
 console.log(fails ? `${fails} failures` : 'all play checks pass');
 process.exit(fails ? 1 : 0);

@@ -7,7 +7,7 @@ import { T } from '../src/core.js';
 let fails = 0;
 const ok = (cond, msg) => { if (!cond) { fails++; console.log('FAIL', msg); } };
 
-for (const [seed, zone] of [[1337, 1], [1, 1], [42, 1], [777, 1], [2026, 1], [1337, 2], [42, 2], [9, 2]]) {
+for (const [seed, zone] of [[1337, 1], [1, 1], [42, 1], [777, 1], [2026, 1], [1337, 2], [42, 2], [9, 2], [1337, 3], [42, 3], [5, 3]]) {
   const w = generateWorld(seed, zone);
   const tileOf = o => w.get(Math.floor(o.x / T), Math.floor(o.y / T));
   const counts = {};

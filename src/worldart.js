@@ -16,22 +16,33 @@ const FROST = {
 const KEEP = new Set(['#181425', '#ffffff', '#e43b44', '#9e2835', '#f6757a', '#fee761', '#feae34', '#f77622', '#b59cf5', '#7b4fd0', '#124e89', '#0099db', '#2ce8f5', '#b55088', '#68386c', '#262b44', '#c0cbdc']);
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const key = h => { const [r, g, b] = rgb(h); return (r << 16) | (g << 8) | b; };
-const FROST_RGB = new Map(Object.entries(FROST).map(([a, b]) => [key(a), rgb(b)]));
 const KEEP_KEYS = new Set([...KEEP].map(key));
-export function recolor(cv) {
+export function recolor(cv, theme = 'frost') {
+  const FROST_RGB = MAP_RGB[theme], ember = theme === 'ember';
   const g = cv.getContext('2d'), img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
     const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2], m = FROST_RGB.get(k);
     if (m) { d[i] = m[0]; d[i + 1] = m[1]; d[i + 2] = m[2]; }
-    else if (!KEEP_KEYS.has(k)) { const L = d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15; d[i] = Math.min(255, L * 0.82); d[i + 1] = Math.min(255, L * 0.95); d[i + 2] = Math.min(255, L * 1.2 + 20); }
+    else if (!KEEP_KEYS.has(k)) { const L = d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15; if (ember) { d[i] = Math.min(255, L * 0.9 + 10); d[i + 1] = L * 0.55; d[i + 2] = L * 0.5; } else { d[i] = Math.min(255, L * 0.82); d[i + 1] = Math.min(255, L * 0.95); d[i + 2] = Math.min(255, L * 1.2 + 20); } }
   }
   g.putImageData(img, 0, 0);
   return cv;
 }
+// The Ember caves: ash, charred trees, obsidian and lava.
+const EMBER = {
+  '#193c3e': '#1e0f10', '#265c42': '#3a201c', '#3e8948': '#4e3229', '#63c74d': '#7a4a36', '#9cc94a': '#9a5a3c', '#47924e': '#58392d', '#377f43': '#432a22',
+  '#56a845': '#6b3a2a', '#4f7a3a': '#8a3a20', '#3d6b2f': '#3a1c18', '#6a9a3a': '#7a3424', '#1e4d3a': '#2a1412',
+  '#733e39': '#2e2020', '#b86f50': '#6d5850', '#e4a672': '#8a7268', '#3e2731': '#160c0e', '#ead4aa': '#3a2c2c', '#d9b98a': '#2a1e20',
+  '#3a4466': '#2a2034', '#5a6988': '#3e3248', '#8b9bb4': '#5a4a66', '#2a2236': '#140a0c'
+};
+const MAPS = { frost: FROST, ember: EMBER };
+const MAP_RGB = {};
+for (const [name, m] of Object.entries(MAPS)) MAP_RGB[name] = new Map(Object.entries(m).map(([a, b]) => [key(a), rgb(b)]));
 // Colours drawn straight into objects (grass tufts, reeds, moss) per theme.
 let K = C;
 const KF = { ...C, g0: '#3a5a7a', g1: '#8aa8c4', g2: '#dce9f3', g3: '#ffffff', g4: '#eef6ff', moss: '#a9cde8' };
+const KE = { ...C, g0: '#1e0f10', g1: '#3a201c', g2: '#6b3a2a', g3: '#c25a2a', g4: '#e4783a', moss: '#8a3a20' };
 
 // ---------- ground layer (drawn once) ----------
 export function renderGround(world) {
@@ -70,8 +81,9 @@ export function renderGround(world) {
     // Cliff faces cast a shadow on the tile below them.
     if (t !== CLIFF && nb(0, -1) === CLIFF) { g.globalAlpha = 0.35; px(g, C.ink, ox, oy, T, 3); g.globalAlpha = 0.18; px(g, C.ink, ox, oy + 3, T, 2); g.globalAlpha = 1; }
   }
+  if (world.theme === 'ember') recolor(cv, 'ember');
   if (world.theme === 'frost') {
-    recolor(cv);
+    recolor(cv, 'frost');
     for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) if (get(tx, ty) === ICE) drawIce(g, tx * T, ty * T, R, (i, j) => get(tx + i, ty + j));
   }
   return cv;
@@ -189,6 +201,7 @@ function drawBridge(g, ox, oy, nb) {
 // ---------- water (drawn every frame for the visible tiles) ----------
 export function drawWater(g, world, x0, y0, x1, y1, camX, camY, t) {
   const { get } = world;
+  if (world.theme === 'ember') return drawLava(g, world, x0, y0, x1, y1, camX, camY, t);
   const tick = Math.floor(t * 4), foam = Math.floor(t * 5);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     const tl = get(tx, ty);
@@ -214,14 +227,32 @@ export function drawWater(g, world, x0, y0, x1, y1, camX, camY, t) {
   }
 }
 
+// Lava: slow bright churning with a glowing crust edge.
+function drawLava(g, world, x0, y0, x1, y1, camX, camY, t) {
+  const { get } = world, tick = Math.floor(t * 2.5);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const tl = get(tx, ty); if (!isWater(tl)) continue;
+    const ox = tx * T - camX, oy = ty * T - camY, deep = tl === DEEP;
+    px(g, deep ? '#9e2835' : '#e4572e', ox, oy, T, T);
+    for (let k = 0; k < 4; k++) { const sx = (k * 7 + tx * 5 + tick + k * 3) % 13, sy = (k * 5 + ty * 3 + k * 4 + (tick >> 1)) % 14; px(g, deep ? '#e4572e' : C.gold, ox + sx, oy + sy + 1, 3, 1); }
+    if ((tx * 7 + ty * 13 + tick) % 11 === 0) { px(g, C.yel, ox + (tx * 5) % 12 + 2, oy + (ty * 3) % 10 + 3, 2, 2); }
+    const land = (i, j) => { const n = get(tx + i, ty + j); return n >= 0 && !isWater(n) && n !== BRIDGE; };
+    const c = k => (k + tick + tx + ty) % 5 < 2 ? C.yel : C.org;
+    if (land(0, -1)) for (let k = 0; k < T; k++) px(g, c(k), ox + k, oy, 1, 1);
+    if (land(0, 1)) for (let k = 0; k < T; k++) px(g, c(k + 3), ox + k, oy + T - 1, 1, 1);
+    if (land(-1, 0)) for (let k = 0; k < T; k++) px(g, c(k + 1), ox, oy + k, 1, 1);
+    if (land(1, 0)) for (let k = 0; k < T; k++) px(g, c(k + 2), ox + T - 1, oy + k, 1, 1);
+  }
+}
+
 // ---------- object sprites ----------
 const ART = {};
 const ART_BY_THEME = {};
 export function setTheme(theme) {
-  K = theme === 'frost' ? KF : C;
+  K = theme === 'frost' ? KF : theme === 'ember' ? KE : C;
   if (!ART_BY_THEME[theme]) {
     const base = ART_BY_THEME.green, out = {};
-    for (const [k, v] of Object.entries(base)) out[k] = Array.isArray(v) ? v.map(c => recolor(copy(c))) : recolor(copy(v));
+    for (const [k, v] of Object.entries(base)) out[k] = Array.isArray(v) ? v.map(c => recolor(copy(c), theme)) : recolor(copy(v), theme);
     ART_BY_THEME[theme] = out;
   }
   for (const k of Object.keys(ART)) delete ART[k];
