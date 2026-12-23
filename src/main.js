@@ -6,7 +6,7 @@ import { buildEnemyArt } from './creatureart.js';
 import { Game, VIEW_W, VIEW_H } from './game.js';
 import { Renderer } from './render.js';
 import { Hud } from './hud.js';
-import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch } from './input.js';
+import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse } from './input.js';
 import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
 import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
@@ -22,6 +22,7 @@ const game = new Game(world);
 const ren = new Renderer(game, $('#game'), $('#ov'));
 const hud = new Hud(game);
 setupTouch(document.body);
+setupMouse($('#stage'), VIEW_W, VIEW_H);
 
 let state = 'title', last = performance.now(), transport = null, saveT = 0, progressKey = 'slime-progress-solo';
 
@@ -166,6 +167,7 @@ function loop(now) {
   } else if (state === 'pause') {
     if (wasPressed('Escape') || wasPressed('KeyP')) { state = 'play'; $('#pause').hidden = true; }
   }
+  ren.cursor = state === 'play' && mouse.active ? mouse : null;
   ren.draw();
   endFrame();
 }

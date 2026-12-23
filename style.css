@@ -163,3 +163,4 @@ body.touch .mapbox { transform: scale(.7); transform-origin: top right; }
 .nm img.core { width: .95em; height: .95em; image-rendering: pixelated; vertical-align: -.1em; margin-left: .25em; }
 .bk-info .role { background: #3a4466; color: var(--teal); padding: 0 .35em; margin-right: .4em; }
 .bk-info .combo { color: var(--gold); font-size: .82em; margin: .2em 0; }
+body.mouse #game { cursor: none; }

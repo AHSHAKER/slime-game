@@ -12,13 +12,24 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
 const MAPS = [
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], attack: ['Space', 'KeyJ'], eat: ['KeyE', 'KeyK'], next: ['KeyQ', 'KeyL'],
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], attack: ['Space', 'KeyJ'], eat: ['KeyE'], next: ['KeyQ', 'KeyL'],
     slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'], book: ['KeyK', 'Tab', 'KeyI'] },
   { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], attack: ['Enter', 'NumpadEnter'], eat: ['ShiftRight', 'Numpad0', 'Period'],
     next: ['Slash', 'NumpadDecimal'], slots: [] }
 ];
 
 export const touch = { active: false, x: 0, y: 0, attack: false, eat: false, next: false };
+// Mouse on desktop: aim at the cursor, left click uses the picked skill, right click eats, the wheel swaps skills.
+export const mouse = { active: false, x: 0, y: 0, left: false, right: false, wheel: 0 };
+export function setupMouse(stage, viewW, viewH) {
+  const canvas = stage.querySelector('#game');
+  const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) / r.width * viewW; mouse.y = (e.clientY - r.top) / r.height * viewH; };
+  addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; place(e); if (!mouse.active) { mouse.active = true; document.body.classList.add('mouse'); } });
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; place(e); mouse.active = true; document.body.classList.add('mouse'); if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; e.preventDefault(); });
+  stage.addEventListener('contextmenu', e => { if (e.target === canvas) e.preventDefault(); });
+  canvas.addEventListener('wheel', e => { mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
+  addEventListener('touchstart', () => { mouse.active = false; document.body.classList.remove('mouse'); }, { passive: true, capture: true });
+}
 
 const prevPad = [{}, {}];
 function padState(i) {
@@ -45,6 +56,13 @@ export function readPlayer(i) {
     if (pad.x || pad.y) { st.x = pad.x; st.y = pad.y; }
     st.attack ||= pad.attack; st.eat ||= pad.eat; st.next ||= pad.next;
   }
+  if (i === 0 && mouse.active) {
+    st.aim = { x: mouse.x, y: mouse.y };
+    st.attack ||= mouse.left; st.eat ||= mouse.right;
+    if (mouse.wheel > 0) st.next = true; else if (mouse.wheel < 0) st.prev = true;
+    mouse.left = mouse.right = false; mouse.wheel = 0;
+  }
+  if (pad && (pad.x || pad.y || pad.any) && mouse.active) { mouse.active = false; document.body.classList.remove('mouse'); }
   if (i === 0 && touch.active) {
     if (touch.x || touch.y) { st.x = touch.x; st.y = touch.y; }
     st.attack ||= touch.attack; st.eat ||= touch.eat; st.next ||= touch.next;
