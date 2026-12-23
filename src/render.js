@@ -30,7 +30,7 @@ export class Renderer {
   rebuild() {
     setTheme(this.game.world.theme || 'green');
     this.ground = renderGround(this.game.world);
-    this.frost = this.game.world.theme === 'frost'; this.ember = this.game.world.theme === 'ember';
+    this.frost = this.game.world.theme === 'frost'; this.ember = this.game.world.theme === 'ember'; this.bog = this.game.world.theme === 'bog';
   }
 
   draw() {
@@ -59,7 +59,7 @@ export class Renderer {
     for (const p of G.players) list.push({ y: p.y, f: () => this.drawPlayer(p, camX, camY) });
     for (const s of G.shots) list.push({ y: s.y + 5, f: () => this.drawShot(s, camX, camY) });
     for (const s of G.remoteShots) list.push({ y: s.y + 5, f: () => this.drawShot(s, camX, camY) });
-    if (!this.frost && !this.ember) for (const b of this.butterflies) {
+    if (!this.frost && !this.ember && !this.bog) for (const b of this.butterflies) {
       const bx = b.hx + Math.sin(t * 0.6 + b.hx) * 40 + Math.sin(t * 2.1) * 6, by = b.hy + Math.cos(t * 0.45 + b.hy) * 26;
       if (inView(bx, by)) list.push({ y: by + 20, f: () => { const fl = Math.sin(t * 18 + b.hx) > 0; px(g, b.col, Math.round(bx - camX) - (fl ? 2 : 1), Math.round(by - camY), fl ? 2 : 1, 2); px(g, b.col, Math.round(bx - camX) + 1, Math.round(by - camY), fl ? 2 : 1, 2); px(g, C.ink, Math.round(bx - camX), Math.round(by - camY), 1, 2); } });
     }
@@ -158,7 +158,10 @@ export class Renderer {
     const sc = isBoss(e) ? 2 : 1, iw = img.width * sc, ih = img.height * sc; // the boss is drawn at double size
     g.globalAlpha = 0.3; g.fillStyle = C.ink; g.beginPath(); g.ellipse(sx, sy, iw * 0.38, 2.5 * sc, 0, 0, 7); g.fill(); g.globalAlpha = 1;
     if (e.daze > 0 && !isBoss(e)) { g.save(); g.translate(sx, sy - lift - ih / 2); g.rotate(Math.sin(t * 6) * 0.15); g.drawImage(img, -iw / 2 | 0, -ih / 2 | 0); g.restore(); }
-    else g.drawImage(img, sx - (iw >> 1), sy - ih - Math.round(lift), iw, ih);
+    else {
+      if (e.type === 'ghost') { const d = Math.min(...G.localPlayers.map(p => Math.hypot(p.x - e.x, p.y - e.y))); g.globalAlpha = clamp(1.25 - d / 120, 0.25, 0.9); }
+      g.drawImage(img, sx - (iw >> 1), sy - ih - Math.round(lift), iw, ih); g.globalAlpha = 1;
+    }
     const top = sy - ih - lift;
     e.top = top + camY;
     // states shown above the head
@@ -199,7 +202,8 @@ export class Renderer {
       // falling petals in the meadow, fireflies in the woods
       for (let i = 0; i < 14; i++) {
         const sx = ((i * 53 + t * (10 + i % 4 * 3)) % (VIEW_W + 20)) - 10, sy = ((i * 37 + t * (6 + i % 3 * 2)) % (VIEW_H + 20)) - 10;
-        if (this.ember) { const ey = (VIEW_H + 10) - ((i * 37 + t * (14 + i % 3 * 5)) % (VIEW_H + 20)); g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + i); px(g, i % 3 ? C.org : C.yel, Math.round(sx + Math.sin(t * 1.3 + i) * 5), Math.round(ey)); g.globalAlpha = 1; }
+        if (this.bog) { g.globalAlpha = 0.25; px(g, '#b8d8b0', Math.round((sx * 1.3 + i * 30) % VIEW_W), Math.round((sy + Math.sin(t * 0.4 + i) * 10 + VIEW_H) % VIEW_H), 6 + i % 4, 1); g.globalAlpha = 1; if (i < 6 && Math.sin(t * 2 + i) > 0.4) px(g, '#d8ffb0', Math.round((i * 71 + Math.sin(t * 0.7 + i) * 20) % VIEW_W), Math.round((i * 29 + Math.cos(t * 0.5 + i) * 15) % VIEW_H)); }
+        else if (this.ember) { const ey = (VIEW_H + 10) - ((i * 37 + t * (14 + i % 3 * 5)) % (VIEW_H + 20)); g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + i); px(g, i % 3 ? C.org : C.yel, Math.round(sx + Math.sin(t * 1.3 + i) * 5), Math.round(ey)); g.globalAlpha = 1; }
         else if (z === 'forest' || z === 'pond') { if (Math.sin(t * 2 + i) > 0.2) { g.globalAlpha = 0.8; px(g, i % 2 ? C.yel : C.g4, Math.round((i * 71 + Math.sin(t * 0.7 + i) * 20) % VIEW_W), Math.round((i * 29 + Math.cos(t * 0.5 + i) * 15) % VIEW_H)); g.globalAlpha = 1; } }
         else if (this.frost) { px(g, C.wh, Math.round(sx + Math.sin(t * 1.5 + i) * 6), Math.round(sy)); px(g, '#d9f0ff', Math.round((sx * 1.7 + 40) % VIEW_W), Math.round((sy * 1.3 + 25) % VIEW_H)); }
         else if (i < 7) px(g, i % 2 ? C.pk : C.wh, Math.round(sx + Math.sin(t * 2 + i) * 4), Math.round(sy));

@@ -135,6 +135,40 @@ console.log('drake beaten after', (frames / 60).toFixed(0), 's'); ok(g.boss.stat
 const db = g.boss; p.x = db.x - 10; p.y = db.y; p.eating = null; p.leap = p.dash = null; p.evolving = 0; p.down = false;
 g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.won && p.skills.includes('inferno'), 'eating the drake clears the Ember caves and gives Inferno');
-ok(!g.portal || g.zone === 3, 'no portal after the last zone');
+// 8. the third portal leads to the Gloom marsh and the witch
+ok(!!g.portal, 'a portal opens after the drake');
+for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+p.x = g.portal.x; p.y = g.portal.y + 2; p.down = false; p.eating = null;
+g.update(dt, [{}, {}]);
+ok(g.zone === 4 && g.world.theme === 'bog', 'the third portal goes to the Gloom marsh');
+ok(g.enemies.some(e => e.type === 'ghost') && g.enemies.some(e => e.type === 'treant'), 'ghosts and treants live in the Gloom marsh');
+ok(g.boss && g.boss.type === 'witch', 'the witch waits in her hut');
+for (const k of ['phase', 'roots', 'hex']) { const q = g.players[0]; if (!q.skills.includes(k)) q.skills.push(k); q.cd[k] = 0; q.down = false; g.useSkill(q, k); for (let i = 0; i < 60; i++) g.update(dt, [{}, {}]); g.events.length = 0; }
+ok(Number.isFinite(p.x) && p.parts.sprout && p.parts.hat, 'Phase, Roots and Hex run and show on the slime');
+for (let i = 0; i < 60 * 10; i++) { g.update(dt, [{}, {}]); g.events.length = 0; for (const q of g.players) { q.down = false; q.hp = q.maxHp; } }
+ok(true, 'ten seconds among ghosts and treants run');
+for (let k = 0; k < 10; k++) g.countKill();
+for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+ok(g.gate.open, 'beating 10 creatures clears the bramble gate');
+g.enemies = g.enemies.filter(e => e === g.boss);
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
+frames = 0; const seen4 = new Set();
+while (g.boss.state !== 'final' && frames < 60 * 300) {
+  frames++; seen4.add(g.boss.state);
+  const inp = g.players.map(q => {
+    const b = g.boss, a = Math.atan2(b.y - q.y, b.x - q.x), d = Math.hypot(b.x - q.x, b.y - q.y);
+    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = q.skills.indexOf(frames % 90 < 45 ? 'water' : 'fireball');
+    if (q.down) { q.down = false; q.hp = q.maxHp; }
+    return { x: d > 50 ? Math.cos(a) : 0, y: d > 50 ? Math.sin(a) : 0, attack: frames % 8 === 0 };
+  });
+  g.update(dt, inp); g.events.length = 0;
+}
+console.log('witch beaten after', (frames / 60).toFixed(0), 's');
+ok(['curse', 'blink', 'pools', 'tired'].every(s => seen4.has(s)), `the witch curses, blinks and raises bog pools (${[...seen4]})`);
+ok(g.boss.state === 'final', `the witch can be worn out (${(frames / 60).toFixed(0)} s)`);
+const wb = g.boss; p.x = wb.x - 10; p.y = wb.y; p.eating = null; p.leap = p.dash = null; p.evolving = 0; p.down = false;
+g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+ok(g.won && p.skills.includes('hex'), 'eating the witch clears the Gloom marsh and gives Hex');
+ok(!g.portal || g.zone === 4, 'no portal after the last zone');
 console.log(fails ? `${fails} failures` : 'all play checks pass');
 process.exit(fails ? 1 : 0);

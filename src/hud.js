@@ -4,7 +4,7 @@ import { C, T, mk } from './core.js';
 import { TILE } from './worldgen.js';
 import { SKILLS, EVOLVE_AT, stageName } from './skills.js';
 import { drawSlime, PALETTES, EVOLVED, skillIcons, SLOT_COLORS } from './creatureart.js';
-import { ZONE_NAMES, ZONE_NAMES_2, ZONE_NAMES_3 } from './worldgen.js';
+import { ZONE_NAMES, ZONE_NAMES_2, ZONE_NAMES_3, ZONE_NAMES_4 } from './worldgen.js';
 import { ENEMIES } from './skills.js';
 
 const $ = s => document.querySelector(s);
@@ -82,7 +82,7 @@ export class Hud {
   handle(ev) {
     if (ev.type === 'hud') return this.refresh();
     if (ev.type === 'join') { if (ev.p.id === 1) this.makePanel(1); return; }
-    if (ev.type === 'zone') return this.banner(...([ZONE_NAMES, ZONE_NAMES_2, ZONE_NAMES_3][this.game.zone - 1] || ZONE_NAMES)[ev.zone]);
+    if (ev.type === 'zone') return this.banner(...([ZONE_NAMES, ZONE_NAMES_2, ZONE_NAMES_3, ZONE_NAMES_4][this.game.zone - 1] || ZONE_NAMES)[ev.zone]);
     if (ev.type === 'newZone') { this.buildMini(); $('#boss').hidden = true; $('#boss').dataset.on = ''; $('#win').hidden = true; return; }
     if (ev.type === 'toast') return this.toast(ev.text);
     if (ev.type === 'newSkill') {
@@ -97,7 +97,7 @@ export class Hud {
     if (ev.type === 'boss') { const b = ENEMIES[this.game.boss ? this.game.boss.type : 'golem']; $('#boss b').textContent = b.name; $('#boss').hidden = false; $('#boss').dataset.on = '1'; return this.banner(b.name, b.tip); }
     if (ev.type === 'win') {
       $('#boss').hidden = true; $('#win').hidden = false;
-      $('#winText').textContent = ['The golem\'s core made you a crystal slime, and a portal opened where it stood. Step in to reach Frostfen.', 'You beat the yeti and stole Blizzard. A portal opened in its cave: step in to reach the Ember caves.', 'You ate the ember drake and stole Inferno. You cleared every zone in this build!'][ev.zone - 1];
+      $('#winText').textContent = ['The golem\'s core made you a crystal slime, and a portal opened where it stood. Step in to reach Frostfen.', 'You beat the yeti and stole Blizzard. A portal opened in its cave: step in to reach the Ember caves.', 'You ate the ember drake and stole Inferno. A portal opened in its lair: step in to reach the Gloom marsh.', 'You ate the bog witch and stole Hex. You cleared every zone in this build!'][ev.zone - 1];
       return;
     }
   }
@@ -121,8 +121,8 @@ export class Hud {
 
   buildMini() {
     const W = this.game.world, c = mk(W.w, W.h), g = c.getContext('2d');
-    const em = W.theme === 'ember';
-    const col = { [TILE.ICE]: '#bfe3fb', [TILE.DEEP]: em ? '#9e2835' : C.w0, [TILE.WATER]: em ? '#f77622' : C.w1, [TILE.SAND]: em ? '#5a4040' : C.sand, [TILE.GRASS]: W.theme === 'frost' ? '#dce9f3' : em ? '#4a3a44' : C.g2, [TILE.PATH]: C.d1, [TILE.STONE]: C.s3, [TILE.CLIFF]: C.cl0, [TILE.CAVE]: C.s0, [TILE.FOREST]: W.theme === 'frost' ? '#8aa8c4' : em ? '#33262e' : C.g1, [TILE.BRIDGE]: C.d2 };
+    const em = W.theme === 'ember', bg = W.theme === 'bog';
+    const col = { [TILE.ICE]: '#bfe3fb', [TILE.DEEP]: em ? '#9e2835' : bg ? '#101618' : C.w0, [TILE.WATER]: em ? '#f77622' : bg ? '#34443a' : C.w1, [TILE.SAND]: em ? '#5a4040' : bg ? '#4a5a4a' : C.sand, [TILE.GRASS]: W.theme === 'frost' ? '#dce9f3' : em ? '#4a3a44' : bg ? '#4e6440' : C.g2, [TILE.PATH]: C.d1, [TILE.STONE]: C.s3, [TILE.CLIFF]: C.cl0, [TILE.CAVE]: C.s0, [TILE.FOREST]: W.theme === 'frost' ? '#8aa8c4' : em ? '#33262e' : bg ? '#22342e' : C.g1, [TILE.BRIDGE]: C.d2 };
     for (let y = 0; y < W.h; y++) for (let x = 0; x < W.w; x++) { g.fillStyle = col[W.get(x, y)]; g.fillRect(x, y, 1, 1); }
     for (const o of W.objects) if (o.kind === 'tree' || o.kind === 'pine') { g.fillStyle = C.g0; g.fillRect(Math.floor(o.x / T), Math.floor(o.y / T), 1, 1); }
     this.miniBase = c; this.mini = $('#mini').getContext('2d');

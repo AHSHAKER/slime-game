@@ -16,7 +16,10 @@ const LAYOUTS = {
     paths: [[{ x: 41, y: 30 }, { x: 40, y: 11.5 }], [{ x: 47, y: 41 }, { x: 52, y: 40 }], [{ x: 30, y: 40 }, { x: 24, y: 27 }], [{ x: 52, y: 53 }, { x: 66, y: 51 }], [{ x: 30, y: 53 }, { x: 13, y: 50 }]] },
   3: { theme: 'ember', spawn: { x: 40, y: 41 }, pond: { x: 21, y: 30 }, pondR: 9, stream: false, frozen: false, ruins: [52, 22, 71, 36], wallSide: 'left',
     field: { x: 64, y: 50 }, grove: { x: 14, y: 52 },
-    paths: [[{ x: 40, y: 24 }, { x: 40, y: 11.5 }], [{ x: 33, y: 36 }, { x: 31, y: 31 }], [{ x: 48, y: 34 }, { x: 53, y: 29 }], [{ x: 52, y: 46 }, { x: 64, y: 50 }], [{ x: 28, y: 48 }, { x: 14, y: 52 }]] }
+    paths: [[{ x: 40, y: 24 }, { x: 40, y: 11.5 }], [{ x: 33, y: 36 }, { x: 31, y: 31 }], [{ x: 48, y: 34 }, { x: 53, y: 29 }], [{ x: 52, y: 46 }, { x: 64, y: 50 }], [{ x: 28, y: 48 }, { x: 14, y: 52 }]] },
+  4: { theme: 'bog', spawn: { x: 40, y: 44 }, pond: { x: 58, y: 33 }, pondR: 10, stream: false, frozen: false, ruins: [6, 21, 25, 35], wallSide: 'right',
+    field: { x: 64, y: 52 }, grove: { x: 14, y: 51 },
+    paths: [[{ x: 41, y: 30 }, { x: 40, y: 11.5 }], [{ x: 47, y: 39 }, { x: 52, y: 37 }], [{ x: 30, y: 38 }, { x: 24, y: 28 }], [{ x: 52, y: 52 }, { x: 64, y: 52 }], [{ x: 30, y: 51 }, { x: 14, y: 51 }]] }
 };
 
 export const MAP_W = 80, MAP_H = 60;
@@ -224,6 +227,14 @@ export const ZONE_NAMES_3 = {
   field: ['Beetle nest', 'Their shells are hard. Hit from behind a friend'],
   forest: ['Charred woods', 'Nothing green grows here anymore'],
   hollow: ["Drake's lair", 'Heat pours out of the cave']
+};
+export const ZONE_NAMES_4 = {
+  meadow: ['Gloom marsh', 'Ghosts drift through the fog'],
+  pond: ['Black bog', 'Bog water drags you down. Deep bog needs wings'],
+  ruins: ['Sunken chapel', 'Treants have taken root in the stones'],
+  field: ['Treant grove', 'Their roots grab at your feet'],
+  forest: ['Dead woods', 'Something whispers between the trunks'],
+  hollow: ["Witch's hut", 'A green light flickers inside']
 };
 export const ZONE_NAMES = {
   meadow: ['Sunny meadow', 'Mushrooms and boars roam here'],
