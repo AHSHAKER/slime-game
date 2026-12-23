@@ -51,8 +51,9 @@ function restore(p) {
   hud.toast(zone > 1 ? 'Welcome back! You pick up where you left off.' : 'Welcome back! Your slime kept its skills.');
   return zone;
 }
+let wiped = false;
 function save() {
-  const p = game.localPlayers[0]; if (!p) return;
+  const p = game.localPlayers[0]; if (!p || wiped) return;
   store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
@@ -97,6 +98,12 @@ $('#hostBtn').addEventListener('click', () => startOnline(true));
 $('#joinBtn').addEventListener('click', () => startOnline(false));
 $('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') startOnline(false); });
 $('#resumeBtn').addEventListener('click', () => { state = 'play'; $('#pause').hidden = true; });
+$('#restartBtn').addEventListener('click', () => { // ask once, then wipe this save and reload
+  const btn = $('#restartBtn');
+  if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Tap again to wipe the save'; return; }
+  try { localStorage.removeItem(progressKey); } catch { /* storage may be off */ }
+  wiped = true; location.reload();
+});
 $('#keepBtn').addEventListener('click', () => { $('#win').hidden = true; });
 
 openTransport().then(t => {
