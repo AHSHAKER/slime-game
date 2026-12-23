@@ -17,8 +17,18 @@ export const SKILLS = {
   hex: { name: 'Hex', cd: 2.5, role: 'Ranged', desc: 'Three cursed bolts that chase the nearest enemies. Ghosts can\'t dodge them' },
   inferno: { name: 'Inferno', cd: 8, role: 'Ultimate', desc: 'Three rings of fire burst out around you' },
   blizzard: { name: 'Blizzard', cd: 7, role: 'Ultimate', desc: 'A storm that follows you and hits everything near' },
-  crystal: { name: 'Crystal Shards', cd: 2.4, role: 'Ultimate', desc: 'Burst of crystal shards all around' }
+  crystal: { name: 'Crystal Shards', cd: 2.4, role: 'Ultimate', desc: 'Burst of crystal shards all around' },
+  // fusions: made in the skill book from two skills at level 5
+  icelance: { name: 'Ice Lance', cd: 0.9, role: 'Fusion', desc: 'A spear of ice that flies far, goes through every enemy in a line and freezes them' },
+  burnnet: { name: 'Burning Net', cd: 1.6, role: 'Fusion', desc: 'A burning net that bursts on the first hit, holding and burning everything around it' },
+  rhino: { name: 'Rhino Rush', cd: 2.2, role: 'Fusion', desc: 'A long armored charge. Nothing can hurt you while you rush, and it knocks enemies away' },
+  thorns: { name: 'Thorn Bloom', cd: 3.2, role: 'Fusion', desc: 'Thorny roots burst up all around you in a poison cloud, holding everything close' },
+  shadow: { name: 'Shadow Hex', cd: 2.4, role: 'Fusion', desc: 'Slip through enemies as a shadow, then five curses fly out and chase them' }
 };
+// Two skills at level 5 can fuse into one stronger skill. The two parts stay in the book.
+export const FUSIONS = { icelance: ['water', 'frost'], burnnet: ['web', 'fireball'], rhino: ['horn', 'shell'], thorns: ['spore', 'roots'], shadow: ['phase', 'hex'] };
+export const FUSION_ORDER = Object.keys(FUSIONS);
+export const MAX_LV = 5;
 export const SKILL_ORDER = ['bounce', 'spore', 'horn', 'wings', 'water', 'web', 'tail', 'pounce', 'frost', 'fireball', 'shell', 'phase', 'roots', 'crystal', 'blizzard', 'inferno', 'hex'];
 
 // What each enemy is like, and which skill you steal by eating it.
@@ -103,7 +113,7 @@ export const BAR_SIZE = 6;
 // Combos: enemies held still (web, roots, frost, screech, Phase) take extra damage.
 export const HELD_BONUS = 1.5, POISON_BONUS = 1.25;
 // Elements: some skills hit some creatures twice as hard.
-export const WEAK_TO = { imp: ['water', 'frost'], beetle: ['water', 'frost', 'horn'], drake: ['water', 'frost'], wolf: ['fireball', 'inferno'], wisp: ['fireball', 'inferno'], yeti: ['fireball', 'inferno'], treant: ['fireball', 'inferno'], witch: ['fireball', 'hex'], ghost: ['hex', 'wings'] };
+export const WEAK_TO = { imp: ['water', 'frost', 'icelance'], beetle: ['water', 'frost', 'horn', 'icelance', 'rhino'], drake: ['water', 'frost', 'icelance'], wolf: ['fireball', 'inferno', 'burnnet'], wisp: ['fireball', 'inferno', 'burnnet'], yeti: ['fireball', 'inferno', 'burnnet'], treant: ['fireball', 'inferno', 'burnnet'], witch: ['fireball', 'hex', 'burnnet', 'shadow'], ghost: ['hex', 'wings', 'shadow'] };
 // Each boss leaves its core behind. Up to two can be worn; each gives a lasting bonus.
 export const CORES = {
   stone: { name: 'Stone core', boss: 'golem', desc: 'One extra heart' },
