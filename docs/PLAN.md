@@ -10,8 +10,12 @@
 ## Done in build 2 (online co-op)
 - Room codes for 2 to 5 players through the claude.ai `room` capability, host runs the enemies, host hand-off, progress saved per room.
 
+## Done in build 3
+- Web spider (Web Shot) and sand lizard (Tail Whip), 8 skills.
+- Evolution branches: stage 2 form follows what you ate most, each with a perk.
+- How-to-play screen with a bestiary. Faster drawing (cached glow, bodies and spore clouds).
+
 ## Next
 2. **Zone 2:** a cave or swamp zone with its own enemies, skills and boss, reached through the hollow.
-3. **Evolution paths:** the skills you eat most decide your stage 2 form (horned, winged, spore) instead of one big slime.
 4. **Saving:** keep stage, skills and levels between visits.
 5. **Music:** a short looping chiptune per zone.

@@ -9,7 +9,7 @@ body { display: grid; place-items: center; font: 16px/1.4 "Pixelify Sans", monos
 #hud { position: absolute; inset: 0; pointer-events: none; font-size: clamp(9px, 1.45cqw, 18px); }
 .pnl { position: absolute; background: var(--panel); padding: .5em .65em; box-shadow: inset 0 0 0 .14em var(--edge), inset 0 0 0 .28em var(--ink);
   clip-path: polygon(.28em 0, calc(100% - .28em) 0, 100% .28em, 100% calc(100% - .28em), calc(100% - .28em) 100%, .28em 100%, 0 calc(100% - .28em), 0 .28em); }
-.ply { left: 1.4%; top: 2.4%; width: 17.5em; }
+.ply { left: 1.4%; top: 2.4%; width: 22.6em; }
 .ply.right { left: auto; right: 1.4%; }
 .ply .top { display: flex; gap: .55em; align-items: center; }
 .ply canvas { width: 3em; height: 3em; image-rendering: pixelated; background: #262b44; flex: none; }
@@ -92,3 +92,20 @@ body.touch .join { display: none; }
 .field:focus { outline: .14em solid var(--teal); }
 .netnote { color: var(--mute); font-size: .8em; min-height: 1.3em; margin: .3em 0 0; }
 .netnote b { color: var(--gold); }
+.how { max-width: 50em; text-align: left; }
+.how h1, .how h2 { text-align: center; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7em; padding: 0; margin: .6em 0 1em; list-style: none; counter-reset: s; }
+.steps li { background: #262b44; padding: .6em .7em; color: var(--mute); font-size: .85em; counter-increment: s; }
+.steps li b { display: block; color: var(--gold); font-size: 1.15em; margin-bottom: .2em; }
+.steps li b::before { content: counter(s) ". "; color: var(--teal); }
+.bestiary { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: .5em; margin-bottom: 1em; }
+.beast { display: flex; gap: .6em; align-items: center; background: #262b44; padding: .4em .6em; }
+.beast > img { width: 3em; height: 3em; object-fit: contain; image-rendering: pixelated; flex: none; }
+.beast b { display: block; font-size: .95em; }
+.beast span { display: flex; align-items: center; gap: .3em; color: var(--gold); font-size: .85em; }
+.beast span img { width: 1.2em; height: 1.2em; image-rendering: pixelated; }
+.beast small { display: block; color: var(--mute); font-size: .72em; line-height: 1.25; }
+.how .btn { display: block; margin: 0 auto; }
+@media (max-width: 700px) { .steps { grid-template-columns: 1fr 1fr; } }
+#howto .card { max-height: 94%; overflow: auto; }
+#howto { background: rgba(14,17,22,.94); }

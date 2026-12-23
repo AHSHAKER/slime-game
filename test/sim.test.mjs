@@ -30,6 +30,16 @@ ok(p.skills.includes('wings'), 'eating a bat should give Bat Wings');
 p.essence = 99; g.addEssence(p, 5); for (let i = 0; i < 60 * 4; i++) g.update(dt, [{}, {}]);
 ok(p.stage === 2, 'should evolve to stage 2');
 ok(g.gate.open, 'gate should open after evolving');
+// 3b. evolution branch follows what you ate most; every skill can be used
+{
+  const g2 = new Game(generateWorld(1337)), q = g2.players[0];
+  for (const t of ['boar', 'boar', 'bat', 'spider']) { const e = g2.makeEnemy(t, q.x + 8, q.y); e.maxHp = e.hp; e.hp = 1; e.daze = 5; g2.enemies.push(e); g2.tryEat(q); for (let i = 0; i < 60; i++) g2.update(dt, [{}]); }
+  q.essence = 99; g2.addEssence(q, 5); for (let i = 0; i < 60 * 3; i++) g2.update(dt, [{}]);
+  ok(q.branch === 'boar' && q.stage === 2, `eating mostly boars makes a horned slime (got ${q.branch})`);
+  ok(q.maxHp === 14, 'the horned slime gets an extra heart');
+  for (const k of ['bounce', 'spore', 'horn', 'wings', 'water', 'web', 'tail', 'crystal']) { if (!q.skills.includes(k)) q.skills.push(k); q.cd[k] = 0; g2.useSkill(q, k); for (let i = 0; i < 40; i++) g2.update(dt, [{}]); }
+  ok(Number.isFinite(q.x), 'all eight skills run');
+}
 // 4. boss fight: both players walk in and spam skills at the golem
 for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.down = false; q.hp = q.maxHp; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water']; q.lv = { bounce: 3, spore: 3, horn: 3, wings: 2, water: 3 }; }
 let woke = false, frames = 0;

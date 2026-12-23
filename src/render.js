@@ -72,14 +72,9 @@ export class Renderer {
     const G = this.game, g = this.g, t = G.t;
     // spore clouds: dithered puffs
     for (const c of G.clouds) {
-      const a = Math.min(1, c.t / 0.5) * 0.55, r = c.r * (1 - c.t / c.max * 0.15);
-      for (let yy = -r; yy <= r; yy += 1) for (let xx = -r; xx <= r; xx += 1) {
-        const d = Math.hypot(xx, yy * 1.4) / r; if (d > 1) continue;
-        const X = Math.round(c.x - camX + xx), Y = Math.round(c.y - camY + yy);
-        const v = (1 - d) * 16 * a + Math.sin(xx * 0.4 + t * 3) * 2;
-        if (v > BAYER[(X & 3) + (Y & 3) * 4] + 2) { g.globalAlpha = 0.45; px(g, d < 0.5 ? C.g4 : '#8a7a3a', X, Y); }
-      }
-      g.globalAlpha = 1;
+      const a = Math.min(1, c.t / 0.5), r = Math.round(c.r * (1 - c.t / c.max * 0.15));
+      const img = this.cloudSprite(r, Math.floor(t * 4) % 2);
+      g.globalAlpha = 0.45 * a; g.drawImage(img, Math.round(c.x - camX - r), Math.round(c.y - camY - r)); g.globalAlpha = 1;
     }
     // shockwaves and screech rings
     for (const r of [...G.rings, ...G.remoteRings]) {
@@ -105,6 +100,23 @@ export class Renderer {
     }
   }
 
+  // A dithered spore puff, made once per size and wobble frame.
+  cloudSprite(r, f) {
+    this.clouds = this.clouds || new Map();
+    const key = r * 2 + f;
+    let c = this.clouds.get(key);
+    if (!c) {
+      c = mk(r * 2 + 1, r * 2 + 1); const cg = c.getContext('2d');
+      for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) {
+        const d = Math.hypot(xx, yy * 1.4) / r; if (d > 1) continue;
+        const v = (1 - d) * 16 * 0.55 + Math.sin(xx * 0.4 + f * 1.5) * 2;
+        if (v > BAYER[((xx + r) & 3) + ((yy + r) & 3) * 4] + 2) px(cg, d < 0.5 ? C.g4 : '#8a7a3a', xx + r, yy + r);
+      }
+      this.clouds.set(key, c);
+    }
+    return c;
+  }
+
   drawPlayer(p, camX, camY) {
     const G = this.game, g = this.g, t = G.t;
     if (p.inv > 0 && !p.down && Math.floor(t * 12) % 2 === 0) { p.top = p.y - 18; return; }
@@ -125,7 +137,7 @@ export class Renderer {
     const G = this.game, g = this.g, t = G.t, art = ENEMY_ART[e.type];
     let img, frame = Math.floor(t * (e.type === 'bat' ? 9 : e.type === 'golem' ? 2.4 : 4) + e.wobble) % 2;
     if (e.daze > 0 || e.stun > 0 || (e.type === 'golem' && e.state !== 'walk')) frame = 0;
-    const flip = e.type === 'boar' ? e.face > 0 : e.type === 'golem' ? false : e.face < 0;
+    const flip = e.type === 'boar' || e.type === 'lizard' ? e.face > 0 : e.type === 'golem' ? false : e.face < 0;
     const set = e.flash > 0 ? (flip ? art.wl : art.wr) : (flip ? art.l : art.r);
     img = set[frame];
     if (e.type === 'golem' && e.state === 'sleep') img = ENEMY_ART.golemSleep;
@@ -142,6 +154,7 @@ export class Renderer {
     }
     if (e.stun > 0) { const a = t * 8; px(g, C.lil, Math.round(sx + Math.cos(a) * 5), Math.round(top - 2)); px(g, C.lil, Math.round(sx - Math.cos(a) * 5), Math.round(top - 2)); }
     if (e.poison > 0) { e.poison -= 1 / 60; if (Math.random() < 0.3) px(g, C.g4, sx + Math.round((Math.random() - 0.5) * 10), Math.round(top + 2)); }
+    if (e.state === 'dash' && e.type === 'lizard') px(g, C.yel, sx - 1, Math.round(top - 4), 2, 2);
     if (e.state === 'windup' && e.type === 'boar') { px(g, C.wh, sx - 1, Math.round(top - 6), 2, 4); px(g, C.wh, sx - 1, Math.round(top - 1), 2, 1); }
     if (e.type === 'golem') {
       if (e.state === 'sleep' && Math.floor(t * 1.5) % 3 !== 2) { const zz = (t * 8) % 12; px(g, C.s4, sx + 10 + Math.round(zz / 3), Math.round(top - zz), 3, 1); px(g, C.s4, sx + 12 + Math.round(zz / 3), Math.round(top - zz + 1)); px(g, C.s4, sx + 10 + Math.round(zz / 3), Math.round(top - zz + 2), 3, 1); }
@@ -157,7 +170,7 @@ export class Renderer {
     const g = this.g, X = Math.round(s.x - camX), Y = Math.round(s.y - camY);
     if (s.img === 'shard') { const dx = Math.cos(s.a), dy = Math.sin(s.a); px(g, C.wh, X, Y); px(g, C.lil, Math.round(X - dx * 1.5), Math.round(Y - dy * 1.5)); px(g, C.vio, Math.round(X - dx * 3), Math.round(Y - dy * 3)); return; }
     g.globalAlpha = 0.3; px(g, C.ink, X - 1, Y + 6, 3, 1); g.globalAlpha = 1;
-    g.drawImage(ENEMY_ART[s.img], X - 2, Y - 2);
+    const im = ENEMY_ART[s.img]; g.drawImage(im, X - (im.width >> 1), Y - (im.height >> 1));
   }
 
   drawAmbient(camX, camY) {

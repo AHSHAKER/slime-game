@@ -3,7 +3,7 @@
 
 import { T, rng, clamp, dist, C } from './core.js';
 import { TILE, blocksWalk, ZONE_NAMES } from './worldgen.js';
-import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, STAGE_NAMES } from './skills.js';
+import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName } from './skills.js';
 import { ENEMY_ART, PALETTES } from './creatureart.js';
 import { sfx } from './audio.js';
 
@@ -60,7 +60,7 @@ export class Game {
     const p = {
       id: i, slot: i, local: true, name: NAMES[i], x: p0 ? p0.x + 14 : s.x + (i ? 14 : -14), y: p0 ? p0.y : s.y + 18, r: 6,
       vx: 0, vy: 0, face: { x: 0, y: 1 }, stage: 1, essence: 0, hp: STAGE_HP[1], maxHp: STAGE_HP[1], bonusHp: 0,
-      skills: ['bounce'], lv: { bounce: 1 }, sel: 0, cd: {}, inv: 0, hop: 0, lift: 0, sq: 0,
+      skills: ['bounce'], lv: { bounce: 1 }, eaten: {}, branch: null, slow: 0, sel: 0, cd: {}, inv: 0, hop: 0, lift: 0, sq: 0,
       leap: null, dash: null, eating: null, evolving: 0, down: false, downT: 0, revive: 0, flash: 0,
       healT: 0, moving: false, parts: {}, wet: false
     };
@@ -81,10 +81,14 @@ export class Game {
 
   partsFor(p) {
     const has = k => p.skills.includes(k);
-    return { horns: has('horn'), wings: has('wings'), cap: has('spore') && p.stage < 3, fin: has('water') && p.stage < 3, crystals: p.stage === 3 };
+    return { horns: has('horn'), wings: has('wings'), cap: has('spore') && p.stage < 3, fin: has('water') && p.stage < 3, tail: has('tail'), eyes: has('web') && p.stage < 3, crystals: p.stage === 3, branch: p.branch };
   }
   flies(p) { return p.skills.includes('wings') && !p.down; }
-  mul(p, skill) { return (1 + 0.35 * (p.stage - 1)) * (1 + 0.25 * ((p.lv[skill] || 1) - 1)); }
+  mul(p, skill) {
+    const branch = p.branch && BRANCHES[p.branch] && BRANCHES[p.branch].skill === skill ? 1.4 : 1;
+    return (1 + 0.35 * (p.stage - 1)) * (1 + 0.25 * ((p.lv[skill] || 1) - 1)) * branch;
+  }
+  is(p, branch) { return p.branch === branch && p.stage >= 2; }
 
   // ---------- world queries ----------
   tileAt(x, y) { return this.world.get(Math.floor(x / T), Math.floor(y / T)); }
@@ -197,6 +201,7 @@ export class Game {
     if (p.fresh) { p.x = p.tx; p.y = p.ty; p.fresh = false; }
     p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k;
     p.inv = Math.max(0, p.inv - dt); p.hostInv = Math.max(0, (p.hostInv || 0) - dt);
+    if (p.spin > 0) { p.spin -= dt; p.sq = Math.sin(p.spin * 60) * 0.22; }
   }
 
   updatePlayer(p, inp, dt) {
@@ -218,7 +223,10 @@ export class Game {
     const fly = this.flies(p), tile = this.tileAt(p.x, p.y);
     p.wet = !fly && tile === TILE.WATER;
     let speed = 64 + (p.stage - 1) * 6;
+    if (this.is(p, 'bat')) speed *= 1.15;
     if (p.wet) speed *= 0.62;
+    p.slow = Math.max(0, (p.slow || 0) - dt);
+    if (p.slow > 0) { speed *= 0.5; if (this.R() < 0.15) this.parts.push({ x: p.x + (this.R() - 0.5) * 12, y: p.y - 4, vx: 0, vy: 8, l: 0.4, c: '#e8e8f0', g: 0 }); }
 
     if (p.dash) {
       const d = p.dash; d.t += dt;
@@ -264,6 +272,7 @@ export class Game {
     p.lift = fly ? 7 + Math.sin(this.t * 3 + p.id) * 2 : hop * 4;
     p.sq = fly ? Math.sin(this.t * 3) * 0.04 : mv ? (hop < 0.2 ? 0.18 : -0.08) : Math.sin(this.t * 3 + p.id) * 0.05;
 
+    if (p.spin > 0) { p.spin -= dt; p.sq = Math.sin(p.spin * 60) * 0.22; }
     // attack with the selected skill
     if (inp.attack) this.useSkill(p, p.skills[p.sel]);
 
@@ -280,10 +289,23 @@ export class Game {
     const m = this.mul(p, k), f = p.face;
     if (k === 'bounce') { p.leap = { t: 0, dur: 0.36, dx: f.x, dy: f.y }; sfx.hop(); }
     else if (k === 'horn') { p.dash = { t: 0, dx: f.x, dy: f.y, hit: new Set() }; sfx.charge(); }
-    else if (k === 'spore') { this.clouds.push({ x: p.x, y: p.y - 2, r: 28 + p.stage * 3, t: 2.8, max: 2.8, dps: 3.2 * m, owner: p, tick: 0 }); sfx.spore(); this.burst(p.x, p.y - 6, 14, ['#9a7b4f', '#c9b48a', C.g4], 1.6); }
-    else if (k === 'water') { this.shots.push({ x: p.x + f.x * 8, y: p.y - 5 + f.y * 4, vx: f.x * 200, vy: f.y * 200, l: 0.8, dmg: 3 * m, from: 'p', owner: p, img: 'water', hit: new Set() }); sfx.shoot(); }
+    else if (k === 'spore') { const big = this.is(p, 'mushroom') ? 1.4 : 1; this.clouds.push({ x: p.x, y: p.y - 2, r: (28 + p.stage * 3) * big, t: 2.8 * big, max: 2.8 * big, dps: 3.2 * m, owner: p, tick: 0 }); sfx.spore(); this.burst(p.x, p.y - 6, 14, ['#9a7b4f', '#c9b48a', C.g4], 1.6); }
+    else if (k === 'water') { this.shots.push({ x: p.x + f.x * 8, y: p.y - 5 + f.y * 4, vx: f.x * 200, vy: f.y * 200, l: 0.8, dmg: 3 * m, from: 'p', owner: p, img: 'water', hit: new Set(), pierce: this.is(p, 'frog') }); sfx.shoot(); }
+    else if (k === 'web') {
+      const spread = this.is(p, 'spider') ? [-0.25, 0, 0.25] : [0], a0 = Math.atan2(f.y, f.x);
+      for (const da of spread) this.shots.push({ x: p.x + f.x * 8, y: p.y - 5, vx: Math.cos(a0 + da) * 170, vy: Math.sin(a0 + da) * 170, l: 0.7, dmg: 2 * m, from: 'p', owner: p, img: 'web', hit: new Set(), stun: this.is(p, 'spider') ? 3 : 2 });
+      sfx.shoot();
+    }
+    else if (k === 'tail') {
+      const r = 22 + p.stage * 2 + (this.is(p, 'lizard') ? 10 : 0);
+      p.spin = 0.35; sfx.charge();
+      this.rings.push({ x: p.x, y: p.y - 3, r: 6, max: r, speed: 200, col: '#d9a441', dmg: 0, hit: new Set(), from: 'x' });
+      for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < r + e.r) { const a = Math.atan2(e.y - p.y, e.x - p.x); this.damage(e, 4 * m, Math.cos(a) * 170, Math.sin(a) * 170, p); }
+      this.burst(p.x, p.y - 3, 12, ['#d9a441', C.d2, C.wh], 1.4);
+    }
     else if (k === 'wings') {
-      this.rings.push({ x: p.x, y: p.y - 6, r: 4, max: 56, speed: 160, col: C.mag, dmg: 1 * m, stun: 1.6, hit: new Set(), from: 'p', owner: p }); sfx.screech();
+      const bat = this.is(p, 'bat');
+      this.rings.push({ x: p.x, y: p.y - 6, r: 4, max: bat ? 72 : 56, speed: 160, col: C.mag, dmg: 1 * m, stun: bat ? 2.4 : 1.6, hit: new Set(), from: 'p', owner: p }); sfx.screech();
     }
     else if (k === 'crystal') {
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.shots.push({ x: p.x, y: p.y - 6, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, l: 0.6, dmg: 4 * m, from: 'p', owner: p, img: 'shard', pierce: true, hit: new Set(), a }); }
@@ -298,6 +320,8 @@ export class Game {
     else if (k === 'water') this.shots.push({ x: x + fx * 8, y: y - 5 + fy * 4, vx: fx * 200, vy: fy * 200, l: 0.8, dmg: 0, from: 'x', img: 'water', hit: new Set() });
     else if (k === 'wings') this.rings.push({ x, y: y - 6, r: 4, max: 56, speed: 160, col: C.mag, dmg: 0, hit: new Set(), from: 'x' });
     else if (k === 'crystal') for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.shots.push({ x, y: y - 6, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, l: 0.6, dmg: 0, from: 'x', img: 'shard', pierce: true, hit: new Set(), a }); }
+    else if (k === 'web') this.shots.push({ x: x + fx * 8, y: y - 5, vx: fx * 170, vy: fy * 170, l: 0.7, dmg: 0, from: 'x', img: 'web', hit: new Set() });
+    else if (k === 'tail') { this.rings.push({ x, y: y - 3, r: 6, max: 26 + stage * 2, speed: 200, col: '#d9a441', dmg: 0, hit: new Set(), from: 'x' }); p.spin = 0.35; }
     const near = this.localPlayers.some(q => Math.hypot(q.x - x, q.y - y) < 200);
     if (near) ({ spore: sfx.spore, water: sfx.shoot, wings: sfx.screech, crystal: sfx.shards }[k] || (() => {}))();
   }
@@ -368,6 +392,7 @@ export class Game {
   gain(p, e) {
     const d = ENEMIES[e.type];
     p.hp = Math.min(p.maxHp, p.hp + 1);
+    if (BRANCHES[e.type]) { p.eaten = p.eaten || {}; p.eaten[e.type] = (p.eaten[e.type] || 0) + 1; p.lastEaten = e.type; }
     if (d.skill) {
       if (!p.skills.includes(d.skill)) {
         p.skills.push(d.skill); p.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b));
@@ -396,11 +421,17 @@ export class Game {
     p.evolving = 1.4; p.nextStage = stage; sfx.evolve(); this.shake = 3;
   }
   finishEvolve(p) {
-    p.stage = p.nextStage; p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp; p.flash = 0.4;
+    p.stage = p.nextStage;
+    if (p.stage === 2 && !p.branch) {
+      const counts = Object.entries(p.eaten || {});
+      if (counts.length) { counts.sort((a, b) => b[1] - a[1] || (a[0] === p.lastEaten ? -1 : b[0] === p.lastEaten ? 1 : 0)); p.branch = counts[0][0]; }
+      if (p.branch === 'boar' || p.branch === 'lizard') p.bonusHp += 2;
+    }
+    p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp; p.flash = 0.4;
     if (p.stage === 3) p.essence = EVOLVE_AT;
     this.burst(p.x, p.y - 10, 40, [C.wh, C.yel, C.w2, C.lil], 2.4);
     this.rings.push({ x: p.x, y: p.y - 6, r: 4, max: 70, speed: 140, col: C.yel, dmg: 0, hit: new Set(), from: 'p' });
-    this.events.push({ type: 'evolve', p, name: STAGE_NAMES[p.stage] });
+    this.events.push({ type: 'evolve', p, name: stageName(p), perk: p.stage === 2 && p.branch ? BRANCHES[p.branch].perk : null });
   }
   winZone(p) {
     if (this.won) return;
@@ -451,12 +482,13 @@ export class Game {
     const n = Math.max(1, Math.round(ENEMIES[e.type].essence / 4));
     for (let i = 0; i < Math.min(4, n); i++) this.orbs.push({ x: e.x, y: e.y - 4, vx: (this.R() - 0.5) * 60, vy: (this.R() - 0.5) * 60, v: n / Math.min(4, n), t: 0 });
   }
-  hurtPlayer(p, n, fromX, fromY) {
+  hurtPlayer(p, n, fromX, fromY, slow) {
     if (p.remote) {
       if (this.mode !== 'host' || p.down || p.inv > 0 || p.hostInv > 0) return;
-      p.hostInv = 1.1; this.net.send('hurt', p.peer, n, Math.round(fromX), Math.round(fromY)); return;
+      p.hostInv = 1.1; this.net.send('hurt', p.peer, n, Math.round(fromX), Math.round(fromY), slow ? 1 : 0); return;
     }
     if (p.inv > 0 || p.down || p.evolving > 0 || p.eating) return;
+    if (slow) p.slow = 1.6;
     p.hp -= n; p.inv = 1.1; p.flash = 0.15;
     const a = Math.atan2(p.y - fromY, p.x - fromX);
     this.move(p, Math.cos(a) * 10, Math.sin(a) * 10, this.flies(p));
@@ -544,6 +576,25 @@ export class Game {
           e.face = Math.cos(a) > 0 ? 1 : -1; sfx.shoot();
         } else { const a = this.R() * 6.28; e.hdx = Math.cos(a) * 1.6; e.hdy = Math.sin(a) * 1.6; e.hopT = 0.4; }
       }
+    } else if (e.type === 'spider') {
+      e.lift = 0;
+      if (target) {
+        const dx = target.x - e.x, dy = target.y - e.y, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+        const want = d > 70 ? 1 : d < 45 ? -1 : 0, side = Math.sin(e.t * 1.3 + e.wobble) > 0 ? 1 : -1;
+        mx = Math.cos(a) * want + Math.cos(a + Math.PI / 2) * side * 0.7; my = Math.sin(a) * want + Math.sin(a + Math.PI / 2) * side * 0.7;
+        e.shootT = (e.shootT ?? 1) - dt;
+        if (e.shootT <= 0 && d < 110) { e.shootT = 2.2; this.shots.push({ x: e.x, y: e.y - 4, vx: Math.cos(a) * 100, vy: Math.sin(a) * 100, l: 1.4, dmg: 1, from: 'e', img: 'web', hit: new Set(), slow: true }); sfx.shoot(); }
+      } else { mx = Math.cos(e.t * 0.7 + e.wobble) * 0.5; my = Math.sin(e.t * 0.9 + e.wobble) * 0.5; }
+    } else if (e.type === 'lizard') {
+      if (e.state === 'dash') {
+        const bumped = this.move(e, e.cdx * 135 * dt, e.cdy * 135 * dt, false);
+        if (this.R() < 0.5) this.parts.push({ x: e.x, y: e.y, vx: -e.cdx * 20, vy: -10, l: 0.3, c: C.sand, g: 20 });
+        if (bumped || e.t > 0.45) { e.state = 'idle'; e.t = 0; }
+        this.contact(e, 2); return;
+      }
+      if (target && Math.hypot(target.x - e.x, target.y - e.y) < 90 && e.t > 1.3) { const a = Math.atan2(target.y - e.y, target.x - e.x); e.cdx = Math.cos(a); e.cdy = Math.sin(a); e.face = e.cdx > 0 ? 1 : -1; e.state = 'dash'; e.t = 0; return; }
+      if (target) { const a = Math.atan2(target.y - e.y, target.x - e.x); mx = Math.cos(a) * 0.4; my = Math.sin(a) * 0.4; }
+      else if (Math.sin(e.t * 0.4 + e.wobble) > 0.3) { mx = Math.cos(e.wobble + e.t * 0.2); my = Math.sin(e.wobble + e.t * 0.2); }
     } else if (e.type === 'pebble') {
       if (target) { const a = Math.atan2(target.y - e.y, target.x - e.x); mx = Math.cos(a); my = Math.sin(a); }
       e.lift = Math.abs(Math.sin(e.t * 9)) * 2;
@@ -639,11 +690,11 @@ export class Game {
       if (this.solid(s.x, s.y + 4, true) && s.img !== 'shard') { s.l = 0; this.burst(s.x, s.y, 5, s.img === 'water' || s.img === 'spit' ? [C.w2, C.wh] : [C.lil], 1); continue; }
       if (s.from === 'p') {
         for (const e of this.enemies) if (this.alive(e) && !s.hit.has(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < e.r + 4) {
-          s.hit.add(e); this.damage(e, s.dmg, s.vx * 0.4, s.vy * 0.4, s.owner);
+          s.hit.add(e); this.damage(e, s.dmg, s.vx * 0.4, s.vy * 0.4, s.owner, s.stun);
           if (!s.pierce) { s.l = 0; this.splash(s.x, s.y + 4, true); break; }
         }
       } else if (s.from === 'e') {
-        for (const p of this.players) if (!p.down && Math.hypot(p.x - s.x, p.y - 5 - s.y) < p.r + 3) { this.hurtPlayer(p, s.dmg, s.x - s.vx, s.y - s.vy); s.l = 0; this.splash(s.x, s.y + 4, true); break; }
+        for (const p of this.players) if (!p.down && Math.hypot(p.x - s.x, p.y - 5 - s.y) < p.r + 3) { this.hurtPlayer(p, s.dmg, s.x - s.vx, s.y - s.vy, s.slow); s.l = 0; if (s.img === 'web') this.burst(s.x, s.y, 6, ['#e8e8f0', C.wh], 0.8); else this.splash(s.x, s.y + 4, true); break; }
       }
     }
     this.shots = this.shots.filter(s => s.l > 0);

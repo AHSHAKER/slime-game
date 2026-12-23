@@ -22,7 +22,7 @@ then visit http://localhost:8000. Add `?seed=42` to the address for a different 
 | Move | W A S D | Arrows |
 | Use skill | Space | Enter (also joins) |
 | Eat or use | E | Right Shift |
-| Swap skill | Q or 1-6 | / |
+| Swap skill | Q or 1-8 | / |
 
 Gamepads work for both players. P pauses, M mutes. Phones get an on-screen stick.
 
@@ -40,7 +40,8 @@ Served anywhere else, rooms only link tabs of the same browser (handy for testin
 ## How it plays
 
 - **Eat to steal:** an enemy at low health gets dazed (stars over its head). Eat it to steal its skill. Eating the same kind again levels the skill up, to level 5.
-- **Skills:** Bounce (start), Spore Puff (mushroom), Horn Charge (boar), Bat Wings (bat, also lets you fly over deep water), Water Bullet (frog), Crystal Shards (golem).
+- **Skills:** Bounce (start), Spore Puff (mushroom), Horn Charge (boar), Bat Wings (bat, also lets you fly over deep water), Water Bullet (frog), Web Shot (spider, roots an enemy), Tail Whip (lizard, spin knockback), Crystal Shards (golem).
+- **Evolution branches:** your stage 2 form follows the enemy you ate most: Spore, Horned, Winged, Tide, Silk or Scale slime. Each makes its own skill 40% stronger and adds a perk.
 - **Evolve:** eating and essence orbs fill the bar. At full you become a big slime with more hearts, and the gate to the hollow opens. Eating the golem's core makes everyone a crystal slime.
 - **Co-op:** a downed slime turns into a puddle; stand next to it to revive. If everyone is down, you reform at the rebirth crystal, which also heals you.
 - **Golem:** it slams (jump or fly over the shockwave), throws boulders (watch the red marks), and calls pebble minions. Hit it hard while it rests after a slam.
@@ -71,3 +72,5 @@ node test/net.test.mjs        # 3 players in a fake room: hits, eating, damage, 
 ```
 
 See `docs/PLAN.md` for what comes next.
+
+`test/gallery.html` shows every slime form side by side (open it through the same web server).
