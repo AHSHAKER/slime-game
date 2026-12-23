@@ -3,7 +3,7 @@
 
 import { T, rng, clamp, dist, C } from './core.js';
 import { TILE, blocksWalk, ZONE_NAMES, generateWorld } from './worldgen.js';
-import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName, isBoss, BOSS_OF_ZONE, LAST_ZONE } from './skills.js';
+import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName, isBoss, BOSS_OF_ZONE, LAST_ZONE, BAR_SIZE } from './skills.js';
 import { ENEMY_ART, PALETTES } from './creatureart.js';
 import { sfx } from './audio.js';
 
@@ -115,6 +115,21 @@ export class Game {
     const has = k => p.skills.includes(k);
     return { horns: has('horn'), wings: has('wings'), cap: has('spore') && p.stage < 3, fin: has('water') && p.stage < 3, tail: has('tail'), eyes: has('web') && p.stage < 3, ears: has('pounce'), frost: has('frost'), flame: has('fireball'), shell: has('shell'), guard: p.guard > 0, sprout: has('roots'), hat: has('hex'), crystals: p.stage === 3, branch: p.branch };
   }
+  // The action bar: the few skills you picked in the skill book (all of them until it fills up).
+  barOf(p) {
+    if (!Array.isArray(p.bar)) p.bar = p.skills.slice(0, BAR_SIZE);
+    if (p.bar.some(k => !p.skills.includes(k))) p.bar = p.bar.filter(k => p.skills.includes(k));
+    return p.bar;
+  }
+  equip(p, k, at) { // put a skill on the bar, at a slot or the first free one
+    const bar = this.barOf(p);
+    if (!p.skills.includes(k)) return false;
+    const was = bar.indexOf(k);
+    if (at === undefined) { if (was >= 0) return true; if (bar.length >= BAR_SIZE) return false; bar.push(k); }
+    else { at = Math.min(at, bar.length); if (was >= 0) { if (at >= bar.length) at = bar.length - 1; [bar[was], bar[at]] = [bar[at], bar[was]]; } else if (at < bar.length) bar[at] = k; else if (bar.length < BAR_SIZE) bar.push(k); else return false; }
+    p.sel = Math.min(p.sel, bar.length - 1); this.events.push({ type: 'hud' }); return true;
+  }
+  unequip(p, k) { const bar = this.barOf(p); if (bar.length <= 1) return; p.bar = bar.filter(x => x !== k); p.sel = Math.min(p.sel, p.bar.length - 1); this.events.push({ type: 'hud' }); }
   flies(p) { return p.skills.includes('wings') && !p.down; }
   mul(p, skill) {
     const branch = p.branch && BRANCHES[p.branch] && BRANCHES[p.branch].skill === skill ? 1.4 : 1;
@@ -258,10 +273,9 @@ export class Game {
     if (p.evolving > 0) { p.evolving -= dt; p.sq = Math.sin(this.t * 30) * 0.15; if (this.R() < 0.6) this.burst(p.x, p.y - 8, 1, [C.wh, C.yel, C.w2], 1.4); if (p.evolving <= 0) this.finishEvolve(p); return; }
 
     // skill selection
-    if (inp.next) { p.sel = (p.sel + 1) % p.skills.length; this.events.push({ type: 'hud' }); }
-    // keys 1-8 pick a skill on the shown page of eight; 9 flips to the next page
-    if (inp.slot === 8 && p.skills.length > 8) { p.sel = (Math.floor(p.sel / 8) + 1) * 8 % (Math.ceil(p.skills.length / 8) * 8); p.sel = Math.min(p.sel, p.skills.length - 1); this.events.push({ type: 'hud' }); }
-    else if (inp.slot >= 0 && inp.slot < 8) { const k = Math.floor(p.sel / 8) * 8 + inp.slot; if (k < p.skills.length) { p.sel = k; this.events.push({ type: 'hud' }); } }
+    const bar = this.barOf(p);
+    if (inp.next) { p.sel = (p.sel + 1) % bar.length; this.events.push({ type: 'hud' }); }
+    if (inp.slot >= 0 && inp.slot < bar.length) { p.sel = inp.slot; this.events.push({ type: 'hud' }); }
 
     // eating
     if (p.eating) { this.updateEating(p, dt); return; }
@@ -338,7 +352,7 @@ export class Game {
 
     if (p.spin > 0) { p.spin -= dt; p.sq = Math.sin(p.spin * 60) * 0.22; }
     // attack with the selected skill
-    if (inp.attack) this.useSkill(p, p.skills[p.sel]);
+    if (inp.attack) this.useSkill(p, this.barOf(p)[p.sel]);
 
     // touching orbs, shrine healing
     if (Math.hypot(p.x - this.shrine.x, p.y - this.shrine.y) < 34 && p.hp < p.maxHp) {
@@ -525,7 +539,9 @@ export class Game {
     if (d.skill) {
       if (!p.skills.includes(d.skill)) {
         p.skills.push(d.skill); p.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b));
-        p.lv[d.skill] = 1; p.sel = p.skills.indexOf(d.skill);
+        p.lv[d.skill] = 1;
+        if (this.equip(p, d.skill)) p.sel = this.barOf(p).indexOf(d.skill);
+        else this.events.push({ type: 'toast', text: `${SKILLS[d.skill].name} went into your skill book (K). Your bar is full.` });
         this.text(p.x, p.y - 24, 'Skill stolen: ' + SKILLS[d.skill].name, C.gold, 2.6, true);
         this.events.push({ type: 'newSkill', p, skill: d.skill });
         sfx.steal();
@@ -570,7 +586,7 @@ export class Game {
     if (this.mode === 'host') this.net.send('win');
     const prize = ENEMIES[BOSS_OF_ZONE[this.zone]].skill;
     for (const q of this.localPlayers) {
-      if (!q.skills.includes(prize)) { q.skills.push(prize); q.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b)); q.lv[prize] = 1; }
+      if (!q.skills.includes(prize)) { q.skills.push(prize); q.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b)); q.lv[prize] = 1; this.equip(q, prize); }
       if (q.stage < 3) this.startEvolve(q, 3);
       else { q.bonusHp += 2; q.maxHp = STAGE_HP[q.stage] + q.bonusHp; q.hp = q.maxHp; }
     }

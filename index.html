@@ -27,7 +27,7 @@
   </div>
   <div id="touchui">
     <div id="stick"><i></i></div>
-    <div class="tbtns"><button id="tNext" aria-label="Swap skill">Swap</button><button id="tEat" aria-label="Eat">Eat</button><button id="tAttack" aria-label="Attack">Skill</button></div>
+    <div class="tbtns"><button id="tBook" aria-label="Skill book">Book</button><button id="tNext" aria-label="Swap skill">Swap</button><button id="tEat" aria-label="Eat">Eat</button><button id="tAttack" aria-label="Attack">Skill</button></div>
   </div>
 
   <div class="screen" id="title">
@@ -44,7 +44,7 @@
         <div><h2>Player 1</h2><p><kbd>W A S D</kbd> move</p><p><kbd>Space</kbd> use skill</p><p><kbd>E</kbd> eat or use</p><p><kbd>Q</kbd> or <kbd>1-8</kbd> swap skill</p></div>
         <div><h2>Player 2 (same keyboard, solo only)</h2><p><kbd>Arrows</kbd> move</p><p><kbd>Enter</kbd> use skill, joins too</p><p><kbd>Right Shift</kbd> eat</p><p><kbd>/</kbd> swap skill</p></div>
       </div>
-      <p class="small">Gamepads work too. <kbd>P</kbd> pause, <kbd>M</kbd> sound, <kbd>N</kbd> music. On a phone, use the on-screen stick.</p>
+      <p class="small">Gamepads work too. <kbd>K</kbd> skill book, <kbd>P</kbd> pause, <kbd>M</kbd> sound, <kbd>N</kbd> music. On a phone, use the on-screen stick.</p>
     </div>
   </div>
   <div class="screen" id="howto" hidden>
@@ -61,6 +61,13 @@
       <button id="howBack" class="btn small">Back</button>
     </div>
   </div>
+  <div class="screen" id="book" hidden><div class="card book" role="dialog" aria-label="Skill book">
+    <div class="bk-head"><h1>Skill book</h1><span class="small">K, Tab or I opens and closes it</span><button class="x" data-act="close" aria-label="Close">×</button></div>
+    <div class="bk-cols">
+      <section class="bk-char"><canvas id="bookFace" width="48" height="48"></canvas><div id="bookWho"></div><dl id="bookStats"></dl><p id="bookPerk"></p></section>
+      <section class="bk-skills"><h2>Action bar</h2><div id="bookBar" class="bk-bar"></div>
+        <h2>Stolen skills</h2><div id="bookGrid" class="bk-grid"></div><div id="bookInfo" class="bk-info"></div></section>
+    </div></div></div>
   <div class="screen" id="pause" hidden><div class="card small-card"><h1>Paused</h1><button id="resumeBtn" class="btn">Resume</button><button id="restartBtn" class="btn alt small" style="margin-top:.8em">Start over</button><p class="small" id="restartNote">Wipes this save: your slime goes back to a small blob in the meadow.</p></div></div>
   <div class="screen" id="win" hidden><div class="card small-card"><h1>Zone <span>cleared</span></h1><p class="lede" id="winText"></p><button id="keepBtn" class="btn">Keep playing</button></div></div>
 </div>

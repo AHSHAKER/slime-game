@@ -11,6 +11,7 @@ import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio
 import { Net, openTransport, makeCode } from './net.js';
 import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
+import { SkillBook } from './book.js';
 
 const $ = s => document.querySelector(s);
 const seed = Number(new URLSearchParams(location.search).get('seed')) || 1337;
@@ -47,6 +48,8 @@ function restore(p) {
   p.stage = Math.min(zone > 1 ? 3 : 2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
   for (const k of p.skills) p.lv[k] = Math.min(5, Math.max(1, p.lv[k] | 0));
   p.eaten = s.eaten && typeof s.eaten === 'object' ? s.eaten : {}; p.branch = typeof s.branch === 'string' ? s.branch : null;
+  if (Array.isArray(s.bar)) p.bar = s.bar.filter(k => p.skills.includes(k)).slice(0, 6);
+  if (!p.bar || !p.bar.length) p.bar = null;
   p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(6, s.bonusHp | 0); p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp;
   hud.toast(zone > 1 ? 'Welcome back! You pick up where you left off.' : 'Welcome back! Your slime kept its skills.');
   return zone;
@@ -54,7 +57,7 @@ function restore(p) {
 let wiped = false;
 function save() {
   const p = game.localPlayers[0]; if (!p || wiped) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
 // ---------- starting ----------
@@ -105,14 +108,20 @@ $('#restartBtn').addEventListener('click', () => { // ask once, then wipe this s
   wiped = true; location.reload();
 });
 $('#keepBtn').addEventListener('click', () => { $('#win').hidden = true; });
-// tap or click a skill in your panel to pick it (handy on phones); the page box shows the next eight
+// tap or click a skill on your bar to pick it (handy on phones); the book box opens the skill book
+const book = new SkillBook(game, skillIcons());
+function openBook() { if (state !== 'play') return; state = 'book'; book.show(); }
+function closeBook() { if (state !== 'book') return; book.hide(); state = 'play'; game.events.push({ type: 'hud' }); }
+book.onClose = () => { state = 'play'; game.events.push({ type: 'hud' }); };
 $('#hud').addEventListener('pointerdown', e => {
   const p = game.localPlayers[0], el = e.target.closest('#hud0 .slot[data-k], #hud0 .page');
   if (!p || !el) return;
-  if (el.classList.contains('page')) p.sel = Math.min(p.skills.length - 1, (Math.floor(p.sel / 8) + 1) * 8 % (Math.ceil(p.skills.length / 8) * 8));
-  else p.sel = Math.max(0, p.skills.indexOf(el.dataset.k));
+  if (el.classList.contains('book')) openBook();
+  else p.sel = Math.max(0, game.barOf(p).indexOf(el.dataset.k));
   game.events.push({ type: 'hud' }); e.preventDefault();
 });
+$('#tBook').addEventListener('touchstart', e => { openBook(); e.preventDefault(); }, { passive: false });
+addEventListener('keydown', e => { if (e.code === 'Tab' && state !== 'title') e.preventDefault(); });
 
 openTransport().then(t => {
   transport = t;
@@ -131,8 +140,13 @@ function loop(now) {
     if (!typing && (wasPressed('Enter') || wasPressed('Space') || wasPressed('NumpadEnter'))) startSolo();
     game.t += dt; game.updateFx(dt); game.updateCamera(dt);
     game.cam.x += Math.sin(game.t * 0.15) * 0.15;
-  } else if (state === 'play' || (state === 'pause' && game.net)) {
-    if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'pause'; $('#pause').hidden = false; }
+  } else if (state === 'book' && !game.net) { // solo: the world waits while you read your book
+    if (['Escape', 'KeyK', 'Tab', 'KeyI'].some(wasPressed)) closeBook();
+    hud.tick(0);
+  } else if (state === 'play' || ((state === 'pause' || state === 'book') && game.net)) {
+    if (state === 'book' && ['Escape', 'KeyK', 'Tab', 'KeyI'].some(wasPressed)) closeBook();
+    else if (state === 'play' && ['KeyK', 'Tab', 'KeyI'].some(wasPressed)) openBook();
+    else if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'pause'; $('#pause').hidden = false; }
     else if (state === 'pause' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'play'; $('#pause').hidden = true; }
     if (wasPressed('KeyM')) { const m = toggleMute(); hud.toast(m ? 'Sound off (M)' : 'Sound on (M)'); }
     if (wasPressed('KeyN')) { setMusicOn(!musicOn()); hud.toast(musicOn() ? 'Music on (N)' : 'Music off (N)'); }
