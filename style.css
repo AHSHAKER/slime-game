@@ -215,10 +215,17 @@ body.touch .quest { font-size: .95em; max-width: 40%; }
 #tBar .pips { position: absolute; left: 0; right: 0; bottom: 9%; display: flex; justify-content: center; gap: .35cqw; z-index: 3; }
 #tBar .pips b { width: .8cqw; height: .8cqw; background: var(--gold); box-shadow: 0 0 0 .2cqw rgba(24,20,37,.85); }
 /* the book sits by the minimap, top right */
-#tBook { position: absolute; right: 2.5cqw; top: 2.5cqw; width: 6.5cqw; height: 6.5cqw; border: 0; border-radius: 1.2cqw; pointer-events: auto;
+#tBook { position: absolute; right: 2.5cqw; top: 2.5cqw; width: max(44px, 6.5cqw); height: max(44px, 6.5cqw); border: 0; border-radius: 1.2cqw; pointer-events: auto;
   background: rgba(24,20,37,.6) center / 62% no-repeat; background-image: var(--book-icon); image-rendering: pixelated; box-shadow: inset 0 0 0 .3cqw rgba(139,155,180,.55); }
-body.touch .mapbox { top: calc(2.5cqw + 8cqw); }
+body.touch .mapbox { top: calc(4cqw + max(44px, 6.5cqw)); }
 body.touch #stick { width: 19cqw; max-width: none; left: 3cqw; bottom: 3cqw; background: rgba(24,20,37,.35); }
 /* zone banner: smaller and higher on phones so it never covers the fight */
 body.touch #banner { top: 9%; font-size: .8em; }
-body.touch .quest { top: 2.5cqw; max-width: 46%; }
+/* phones: the goal sits top right beside the book, clear of your panel; the room list moves left above the stick */
+body.touch .quest { top: 2.5cqw; left: auto; right: calc(4cqw + max(44px, 6.5cqw)); transform: none; max-width: 34%; text-align: right; }
+body.touch #toast { max-width: 44%; }
+body.touch .party { right: auto; left: 2.5cqw; top: auto; bottom: 25cqw; transform: scale(.85); transform-origin: bottom left; }
+/* desktop bar: the same clock sweep and level pips as the phone pad */
+#hud .slot[data-k] .cd { inset: 0; height: auto !important; background: conic-gradient(rgba(24,20,37,.72) calc(var(--cd, 0) * 360deg), transparent 0); }
+#hud .slot .pips { position: absolute; left: 0; right: 0; bottom: .12em; display: flex; justify-content: center; gap: .1em; z-index: 2; }
+#hud .slot .pips b { width: .18em; height: .18em; background: var(--gold); box-shadow: 0 0 0 .05em var(--ink); }
