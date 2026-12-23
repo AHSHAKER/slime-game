@@ -7,13 +7,13 @@
 // Transport: the claude.ai `room` capability when the page runs there, or a
 // BroadcastChannel between tabs of one browser (for local testing).
 
-import { ENEMIES, isBoss, BOSS_OF_ZONE } from './skills.js';
+import { ENEMIES, isBoss, BOSS_OF_ZONE, LAST_ZONE } from './skills.js';
 import { C } from './core.js';
 import { sfx } from './audio.js';
 
-const TYPES = ['mushroom', 'boar', 'bat', 'frog', 'pebble', 'golem', 'spider', 'lizard', 'wolf', 'wisp', 'yeti'];
-const BRANCH_IDS = [null, 'mushroom', 'boar', 'bat', 'frog', 'spider', 'lizard', 'wolf', 'wisp'];
-const STATES = ['idle', 'dazed', 'windup', 'charge', 'sleep', 'wake', 'walk', 'slam', 'tired', 'throw', 'summon', 'final', 'dash', 'lunge', 'charge'];
+const TYPES = ['mushroom', 'boar', 'bat', 'frog', 'pebble', 'golem', 'spider', 'lizard', 'wolf', 'wisp', 'yeti', 'imp', 'beetle', 'drake'];
+const BRANCH_IDS = [null, 'mushroom', 'boar', 'bat', 'frog', 'spider', 'lizard', 'wolf', 'wisp', 'imp', 'beetle'];
+const STATES = ['idle', 'dazed', 'windup', 'charge', 'sleep', 'wake', 'walk', 'slam', 'tired', 'throw', 'summon', 'final', 'dash', 'lunge', 'charge', 'breath', 'dive', 'rain'];
 export const MAX_PLAYERS = 5;
 const SEND_EVERY = 1 / 20, LOG_KEEP = 28, PRESENCE_MAX = 3900;
 
@@ -155,7 +155,7 @@ export class Net {
     p.face = { x: num(a[4]) / 100, y: num(a[5], 100) / 100 }; p.stage = Math.min(3, Math.max(1, num(a[6], 1)));
     p.hp = num(a[7], 8); p.maxHp = num(a[8], 8); p.down = a[9] === 1; p.flash = a[10] === 1 ? 0.05 : 0;
     const b = num(a[11]); p.branch = BRANCH_IDS[num(a[14])] || null;
-    p.parts = { horns: !!(b & 1), wings: !!(b & 2), cap: !!(b & 4), fin: !!(b & 8), crystals: !!(b & 16), tail: !!(b & 32), eyes: !!(b & 64), ears: !!(b & 128), frost: !!(b & 256), branch: p.branch };
+    p.parts = { horns: !!(b & 1), wings: !!(b & 2), cap: !!(b & 4), fin: !!(b & 8), crystals: !!(b & 16), tail: !!(b & 32), eyes: !!(b & 64), ears: !!(b & 128), frost: !!(b & 256), flame: !!(b & 512), shell: !!(b & 1024), guard: !!(b & 2048), branch: p.branch };
     p.eatingVis = a[12] === 1; p.evolvingVis = a[13] === 1; p.slot = pr.c | 0;
     p.name = String(pr.n || p.name).slice(0, 14);
   }
@@ -183,7 +183,7 @@ export class Net {
   publish() {
     const g = this.g, p = g.localPlayers[0];
     if (!p) return;
-    const parts = g.partsFor(p), bits = (parts.horns ? 1 : 0) | (parts.wings ? 2 : 0) | (parts.cap ? 4 : 0) | (parts.fin ? 8 : 0) | (parts.crystals ? 16 : 0) | (parts.tail ? 32 : 0) | (parts.eyes ? 64 : 0) | (parts.ears ? 128 : 0) | (parts.frost ? 256 : 0);
+    const parts = g.partsFor(p), bits = (parts.horns ? 1 : 0) | (parts.wings ? 2 : 0) | (parts.cap ? 4 : 0) | (parts.fin ? 8 : 0) | (parts.crystals ? 16 : 0) | (parts.tail ? 32 : 0) | (parts.eyes ? 64 : 0) | (parts.ears ? 128 : 0) | (parts.frost ? 256 : 0) | (parts.flame ? 512 : 0) | (parts.shell ? 1024 : 0) | (parts.guard ? 2048 : 0);
     const pres = {
       v: 1, cd: this.code, h: this.isHost ? 1 : 0, n: this.name, c: this.mySlot | 0,
       p: [Math.round(p.x), Math.round(p.y), Math.round(p.lift), Math.round(p.sq * 100), Math.round(p.face.x * 100), Math.round(p.face.y * 100), p.stage, p.hp, p.maxHp,
@@ -209,9 +209,9 @@ export class Net {
     return {
       e, gt: [g.gate.open ? 1 : 0, R(g.gate.lift || 0)],
       o: g.orbs.filter(o => near(o.x, o.y, 220)).slice(0, 14).map(o => [R(o.x), R(o.y)]),
-      k: g.rocks.slice(0, 10).map(k => [R(k.sx), R(k.sy), R(k.tx), R(k.ty), R(k.t * 100), R(k.dur * 100), k.img ? 1 : 0]),
+      k: g.rocks.slice(0, 10).map(k => [R(k.sx), R(k.sy), R(k.tx), R(k.ty), R(k.t * 100), R(k.dur * 100), k.img === 'icicle' ? 1 : k.img === 'fireball' ? 2 : 0]),
       r: g.rings.filter(r => r.from === 'e').slice(0, 4).map(r => [R(r.x), R(r.y), R(r.r), R(r.max), R(r.speed)]),
-      q: g.shots.filter(s => s.from === 'e').slice(0, 14).map(s => [R(s.x), R(s.y), R(s.vx), R(s.vy), s.img === 'web' ? 1 : s.img === 'frostbolt' ? 2 : 0]),
+      q: g.shots.filter(s => s.from === 'e').slice(0, 14).map(s => [R(s.x), R(s.y), R(s.vx), R(s.vy), s.img === 'web' ? 1 : s.img === 'frostbolt' ? 2 : s.img === 'fireball' ? 3 : 0]),
       ch: g.world.objects.find(o => o.kind === 'chest').opened ? 1 : 0, w: g.won ? 1 : 0, z: g.zone
     };
   }
@@ -219,7 +219,7 @@ export class Net {
   applySnapshot(s) {
     const g = this.g;
     if (!s || !Array.isArray(s.e)) return;
-    if (Number.isInteger(s.z) && s.z !== g.zone && s.z >= 1 && s.z <= 2) { g.loadZone(s.z); this.snapIds = new Set(); this.prevBoss = null; this.prevGate = 0; return; }
+    if (Number.isInteger(s.z) && s.z !== g.zone && s.z >= 1 && s.z <= LAST_ZONE) { g.loadZone(s.z); this.snapIds = new Set(); this.prevBoss = null; this.prevGate = 0; return; }
     const ids = new Set();
     for (const a of s.e) {
       if (!Array.isArray(a)) continue;
@@ -251,9 +251,9 @@ export class Net {
       if (g.gate.lift > 0 && g.gate.lift < 26) g.shake = Math.max(g.shake, 1);
     }
     g.orbs = (s.o || []).map(([x, y]) => ({ x, y, vx: 0, vy: 0, v: 3, t: 1 }));
-    g.rocks = (s.k || []).map(([sx, sy, tx, ty, t, dur, ic]) => ({ sx, sy, tx, ty, t: t / 100, dur: dur / 100, img: ic ? 'icicle' : null }));
+    g.rocks = (s.k || []).map(([sx, sy, tx, ty, t, dur, ic]) => ({ sx, sy, tx, ty, t: t / 100, dur: dur / 100, img: [null, 'icicle', 'fireball'][ic] || null }));
     g.remoteRings = (s.r || []).map(([x, y, r, max]) => ({ x, y, r, max, col: C.d2, ground: true }));
-    g.remoteShots = (s.q || []).map(([x, y, vx, vy, w]) => ({ x, y, vx, vy, img: ['spit', 'web', 'frostbolt'][w] || 'spit' }));
+    g.remoteShots = (s.q || []).map(([x, y, vx, vy, w]) => ({ x, y, vx, vy, img: ['spit', 'web', 'frostbolt', 'fireball'][w] || 'spit' }));
     if (s.ch === 1) g.openChest();
   }
 

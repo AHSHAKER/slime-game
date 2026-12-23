@@ -13,7 +13,10 @@ const LAYOUTS = {
     paths: [[{ x: 41, y: 24 }, { x: 40, y: 11.5 }], [{ x: 31, y: 35 }, { x: 26.5, y: 34 }], [{ x: 50, y: 33 }, { x: 56, y: 30 }], [{ x: 39, y: 46 }, { x: 28, y: 52 }, { x: 10, y: 54 }], [{ x: 50, y: 46 }, { x: 62, y: 50 }]] },
   2: { theme: 'frost', spawn: { x: 40, y: 47 }, pond: { x: 56, y: 31 }, pondR: 9.5, stream: false, frozen: true, ruins: [6, 19, 25, 33], wallSide: 'right',
     field: { x: 66, y: 51 }, grove: { x: 13, y: 50 },
-    paths: [[{ x: 41, y: 30 }, { x: 40, y: 11.5 }], [{ x: 47, y: 41 }, { x: 52, y: 40 }], [{ x: 30, y: 40 }, { x: 24, y: 27 }], [{ x: 52, y: 53 }, { x: 66, y: 51 }], [{ x: 30, y: 53 }, { x: 13, y: 50 }]] }
+    paths: [[{ x: 41, y: 30 }, { x: 40, y: 11.5 }], [{ x: 47, y: 41 }, { x: 52, y: 40 }], [{ x: 30, y: 40 }, { x: 24, y: 27 }], [{ x: 52, y: 53 }, { x: 66, y: 51 }], [{ x: 30, y: 53 }, { x: 13, y: 50 }]] },
+  3: { theme: 'ember', spawn: { x: 40, y: 41 }, pond: { x: 21, y: 30 }, pondR: 9, stream: false, frozen: false, ruins: [52, 22, 71, 36], wallSide: 'left',
+    field: { x: 64, y: 50 }, grove: { x: 14, y: 52 },
+    paths: [[{ x: 40, y: 24 }, { x: 40, y: 11.5 }], [{ x: 33, y: 36 }, { x: 31, y: 31 }], [{ x: 48, y: 34 }, { x: 53, y: 29 }], [{ x: 52, y: 46 }, { x: 64, y: 50 }], [{ x: 28, y: 48 }, { x: 14, y: 52 }]] }
 };
 
 export const MAP_W = 80, MAP_H = 60;
@@ -213,6 +216,14 @@ export const ZONE_NAMES_2 = {
   field: ['Wolf den', 'Stay together'],
   forest: ['Pinewood', 'Frost wisps glow between the trees'],
   hollow: ["Yeti's cave", 'Something huge is snoring']
+};
+export const ZONE_NAMES_3 = {
+  meadow: ['Ash plains', 'Fire imps throw flames from afar'],
+  pond: ['Lava lake', 'Shallow lava burns. Deep lava needs wings'],
+  ruins: ['Obsidian halls', 'Magma beetles guard the black halls'],
+  field: ['Beetle nest', 'Their shells are hard. Hit from behind a friend'],
+  forest: ['Charred woods', 'Nothing green grows here anymore'],
+  hollow: ["Drake's lair", 'Heat pours out of the cave']
 };
 export const ZONE_NAMES = {
   meadow: ['Sunny meadow', 'Mushrooms and boars roam here'],

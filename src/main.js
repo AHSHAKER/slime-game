@@ -126,8 +126,8 @@ function loop(now) {
     if (game.hitstop > 0) { game.hitstop -= dt; if (game.net) game.net.tick(dt); }
     else game.update(dt, inputs);
     const near = game.boss && game.boss.state !== 'sleep' && game.boss.state !== 'final' && !game.won && game.localPlayers.some(p => p.y < 13 * 16);
-    playMusic(near ? 'boss' : game.zone === 2 ? 'frost' : 'meadow');
-    while (game.events.length) { const ev = game.events.shift(); if (ev.type === 'newZone') { ren.rebuild(); hud.banner(ev.zone === 2 ? 'Frostfen' : 'Sunny valley', ev.zone === 2 ? 'Beat 12 creatures to crack the ice gate' : ''); } hud.handle(ev); }
+    playMusic(near ? 'boss' : ['meadow', 'frost', 'ember'][game.zone - 1] || 'meadow');
+    while (game.events.length) { const ev = game.events.shift(); if (ev.type === 'newZone') { ren.rebuild(); hud.banner(['Sunny valley', 'Frostfen', 'Ember caves'][ev.zone - 1], ['', 'Beat 12 creatures to crack the ice gate', 'Beat 10 creatures to open the basalt gate. Lava burns!'][ev.zone - 1]); } hud.handle(ev); }
     hud.tick(dt);
     saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }
   } else if (state === 'pause') {

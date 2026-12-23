@@ -3,7 +3,7 @@
 
 import { T, rng, clamp, dist, C } from './core.js';
 import { TILE, blocksWalk, ZONE_NAMES, generateWorld } from './worldgen.js';
-import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName, isBoss, BOSS_OF_ZONE } from './skills.js';
+import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName, isBoss, BOSS_OF_ZONE, LAST_ZONE } from './skills.js';
 import { ENEMY_ART, PALETTES } from './creatureart.js';
 import { sfx } from './audio.js';
 
@@ -83,7 +83,7 @@ export class Game {
   enterPortal(p) {
     if (this.portalCd > 0) return; this.portalCd = 2;
     if (this.mode === 'client') this.net.send('portal');
-    else this.loadZone(this.zone + 1);
+    else if (this.zone < LAST_ZONE) this.loadZone(this.zone + 1);
   }
 
   // ---------- players ----------
@@ -113,7 +113,7 @@ export class Game {
 
   partsFor(p) {
     const has = k => p.skills.includes(k);
-    return { horns: has('horn'), wings: has('wings'), cap: has('spore') && p.stage < 3, fin: has('water') && p.stage < 3, tail: has('tail'), eyes: has('web') && p.stage < 3, ears: has('pounce'), frost: has('frost'), crystals: p.stage === 3, branch: p.branch };
+    return { horns: has('horn'), wings: has('wings'), cap: has('spore') && p.stage < 3, fin: has('water') && p.stage < 3, tail: has('tail'), eyes: has('web') && p.stage < 3, ears: has('pounce'), frost: has('frost'), flame: has('fireball'), shell: has('shell'), guard: p.guard > 0, crystals: p.stage === 3, branch: p.branch };
   }
   flies(p) { return p.skills.includes('wings') && !p.down; }
   mul(p, skill) {
@@ -267,6 +267,15 @@ export class Game {
 
     const fly = this.flies(p), tile = this.tileAt(p.x, p.y);
     p.wet = !fly && tile === TILE.WATER;
+    if (p.wet && this.world.theme === 'ember') { // shallow lava burns; fly over it
+      if (this.R() < 0.4) this.parts.push({ x: p.x + (this.R() - 0.5) * 10, y: p.y - 2, vx: 0, vy: -24, l: 0.5, c: this.R() < 0.5 ? C.org : C.yel, g: 0 });
+      p.lavaT = (p.lavaT || 0) + dt;
+      if (p.lavaT > 0.7) { p.lavaT = 0; this.hurtPlayer(p, 1, p.x, p.y + 4); }
+    } else p.lavaT = 0;
+    if (p.guard > 0) { // Shell Guard spikes hurt what touches you
+      p.guard -= dt; p.guardT = (p.guardT || 0) - dt;
+      if (p.guardT <= 0) { p.guardT = 0.4; for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r + 8) this.damage(e, 1.5 * this.mul(p, 'shell'), (e.x - p.x) * 4, (e.y - p.y) * 4, p); }
+    }
     let speed = 64 + (p.stage - 1) * 6;
     if (this.is(p, 'bat')) speed *= 1.15;
     if (p.wet) speed *= 0.62;
@@ -362,6 +371,20 @@ export class Game {
       for (let i = 0; i < n; i++) { const a = a0 + (i / (n - 1) - 0.5) * 0.9; this.shots.push({ x: p.x + f.x * 6, y: p.y - 5, vx: Math.cos(a) * 180, vy: Math.sin(a) * 180, l: 0.45, dmg: 1.6 * m, from: 'p', owner: p, img: 'shardIce', hit: new Set(), stun: 0.8 }); }
       sfx.shards();
     }
+    else if (k === 'fireball') {
+      const imp = this.is(p, 'imp');
+      this.shots.push({ x: p.x + f.x * 8, y: p.y - 5, vx: f.x * 160, vy: f.y * 160, l: 0.7, dmg: 3 * m, from: 'p', owner: p, img: 'fireball', hit: new Set(), boom: imp ? 28 : 20, burn: imp ? 3.5 : 2 });
+      sfx.shoot();
+    }
+    else if (k === 'shell') {
+      p.guard = this.is(p, 'beetle') ? 6 : 3; p.guardT = 0; sfx.land(); this.shake = 2;
+      this.burst(p.x, p.y - 6, 12, ['#5a4a66', C.org, C.d2], 1.2);
+    }
+    else if (k === 'inferno') {
+      for (let i = 0; i < 3; i++) this.rings.push({ x: p.x, y: p.y - 3, r: 4, max: 50 + p.stage * 4, speed: 150, col: i % 2 ? C.yel : C.org, dmg: 3.5 * m, hit: new Set(), from: 'p', owner: p, delay: i * 0.35, burn: 2 });
+      sfx.slam(); this.shake = 4; this.flash = 0.2;
+      this.burst(p.x, p.y - 6, 26, [C.org, C.yel, C.red], 2);
+    }
     else if (k === 'blizzard') {
       this.clouds.push({ x: p.x, y: p.y - 2, r: 44 + p.stage * 3, t: 3.2, max: 3.2, dps: 2.5 * m, owner: p, tick: 0, snow: true, follow: p, stun: 0.3 });
       sfx.spore(); this.shake = 2;
@@ -393,6 +416,9 @@ export class Game {
     else if (k === 'web') this.shots.push({ x: x + fx * 8, y: y - 5, vx: fx * 170, vy: fy * 170, l: 0.7, dmg: 0, from: 'x', img: 'web', hit: new Set() });
     else if (k === 'tail') { this.rings.push({ x, y: y - 3, r: 6, max: 26 + stage * 2, speed: 200, col: '#d9a441', dmg: 0, hit: new Set(), from: 'x' }); p.spin = 0.35; }
     else if (k === 'frost') { const a0 = Math.atan2(fy, fx); for (let i = 0; i < 5; i++) { const a = a0 + (i / 4 - 0.5) * 0.9; this.shots.push({ x: x + fx * 6, y: y - 5, vx: Math.cos(a) * 180, vy: Math.sin(a) * 180, l: 0.45, dmg: 0, from: 'x', img: 'shardIce', hit: new Set() }); } }
+    else if (k === 'fireball') this.shots.push({ x: x + fx * 8, y: y - 5, vx: fx * 160, vy: fy * 160, l: 0.7, dmg: 0, from: 'x', img: 'fireball', hit: new Set() });
+    else if (k === 'inferno') for (let i = 0; i < 3; i++) this.rings.push({ x, y: y - 3, r: 4, max: 50 + stage * 4, speed: 150, col: i % 2 ? C.yel : C.org, dmg: 0, hit: new Set(), from: 'x', delay: i * 0.35 });
+    else if (k === 'shell') this.burst(x, y - 6, 12, ['#5a4a66', C.org], 1.2);
     else if (k === 'blizzard') this.clouds.push({ x, y: y - 2, r: 44 + stage * 3, t: 3.2, max: 3.2, dps: 0, owner: p, tick: 0, snow: true, follow: p, cosmetic: true });
     const near = this.localPlayers.some(q => Math.hypot(q.x - x, q.y - y) < 200);
     if (near) ({ spore: sfx.spore, water: sfx.shoot, wings: sfx.screech, crystal: sfx.shards }[k] || (() => {}))();
@@ -423,7 +449,7 @@ export class Game {
         this.openChest(o);
         return;
       }
-      if (o.kind === 'sign') { this.events.push({ type: 'toast', text: 'North: the hollow. Evolve once to open its gate. East: ruins. West: the pond.' }); return; }
+      if (o.kind === 'sign') { this.events.push({ type: 'toast', text: ['North: the hollow. Evolve once to open its gate. East: ruins. West: the pond.', 'North: the yeti cave. Beat 12 creatures to crack the ice gate.', 'North: the drake\'s nest. Beat 10 creatures to open the basalt gate. Mind the lava.'][this.zone - 1] }); return; }
       if (o.kind === 'idol') { this.events.push({ type: 'toast', text: 'An old slime idol. Someone carved: "Eat what you fight. Become what you eat."' }); return; }
     }
   }
@@ -456,8 +482,10 @@ export class Game {
   }
   countKill() {
     this.zoneKills++;
-    if (this.zone === 2 && !this.gate.open && [4, 8].includes(this.zoneKills)) this.events.push({ type: 'toast', text: `The ice gate cracks (${this.zoneKills} of 12 creatures beaten).` });
+    const need = this.gateNeed();
+    if (this.zone > 1 && !this.gate.open && [4, 8].includes(this.zoneKills)) this.events.push({ type: 'toast', text: `The ${this.zone === 2 ? 'ice' : 'basalt'} gate cracks (${this.zoneKills} of ${need} creatures beaten).` });
   }
+  gateNeed() { return this.zone === 2 ? 12 : 10; }
   remoteEat(p, eid) {
     const e = this.enemies.find(x => x.id === eid);
     if (!e || !this.edible(e) || Math.hypot(e.x - p.x, e.y - p.y) > 70) { this.net.send('deny', p.peer, eid); return; }
@@ -522,7 +550,7 @@ export class Game {
       if (q.stage < 3) this.startEvolve(q, 3);
       else { q.bonusHp += 2; q.maxHp = STAGE_HP[q.stage] + q.bonusHp; q.hp = q.maxHp; }
     }
-    if (this.zone === 1) { // a portal opens where the golem stood
+    if (this.zone < LAST_ZONE) { // a portal opens where the boss stood
       const a = this.world.pois.arena;
       this.portal = { kind: 'portal', x: a.x * T + 8, y: a.y * T + 10, r: 0 };
       this.world.objects.push(this.portal);
@@ -548,6 +576,9 @@ export class Game {
       kx *= 0.05; ky *= 0.05;
     }
     n = Math.round(n * 10) / 10;
+    const armor = ENEMIES[e.type].armor;
+    if (armor && !(e.stun > 0 || e.daze > 0)) n *= 1 - armor; // hard shells: stun them first
+    n = Math.round(n * 10) / 10;
     if (stun && !isBoss(e)) e.stun = Math.max(e.stun, stun);
     e.hp -= n; e.flash = 0.12; e.kx += kx; e.ky += ky;
     this.text(e.x, e.y - (isBoss(e) ? 40 : 14), String(Math.round(n * 10) / 10), C.wh, 0.8);
@@ -556,7 +587,8 @@ export class Game {
     if (isBoss(e)) {
       if (e.hp <= e.maxHp * 0.12 && e.state !== 'final') {
         e.hp = Math.max(1, e.hp); e.state = 'final'; e.t = 0; this.shake = 8; sfx.slam();
-        this.events.push({ type: 'toast', text: e.type === 'yeti' ? 'The yeti is worn out. Get close and eat it!' : 'The golem is broken. Get close and eat its core!' });
+        e.lift = 0;
+        this.events.push({ type: 'toast', text: { yeti: 'The yeti is worn out. Get close and eat it!', drake: 'The drake crashes down. Get close and eat it!', golem: 'The golem is broken. Get close and eat its core!' }[e.type] });
       }
       if (e.state === 'final') e.hp = Math.max(1, e.hp);
       return;
@@ -580,6 +612,7 @@ export class Game {
     }
     if (p.inv > 0 || p.down || p.evolving > 0 || p.eating) return;
     if (slow) p.slow = 1.6;
+    if (p.guard > 0) { n = Math.floor(n / 2); this.burst(p.x, p.y - 6, 6, ['#5a4a66', C.org], 1); }
     p.hp -= n; p.inv = 1.1; p.flash = 0.15; this.hitstop = Math.max(this.hitstop, 0.06); this.flash = Math.max(this.flash, 0.15);
     const a = Math.atan2(p.y - fromY, p.x - fromX);
     this.move(p, Math.cos(a) * 10, Math.sin(a) * 10, this.flies(p));
@@ -622,7 +655,9 @@ export class Game {
       e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt);
     }
     if (e.type === 'golem') { this.updateGolem(e, dt); return; }
+    if (e.burn > 0) { e.burn -= dt; e.burnT = (e.burnT || 0) - dt; if (this.R() < 0.4) this.parts.push({ x: e.x + (this.R() - 0.5) * e.r, y: e.y - 6, vx: 0, vy: -20, l: 0.4, c: this.R() < 0.5 ? C.org : C.yel, g: 0 }); if (e.burnT <= 0) { e.burnT = 0.5; this.damage(e, 1, 0, 0, e.burner); } }
     if (e.type === 'yeti') { this.updateYeti(e, dt); return; }
+    if (e.type === 'drake') { this.updateDrake(e, dt); return; }
     if (e.stun > 0) { e.stun -= dt; return; }
     if (e.daze > 0) {
       e.daze -= dt;
@@ -709,6 +744,19 @@ export class Game {
         e.shootT = (e.shootT ?? 1.5) - dt;
         if (e.shootT <= 0 && d < 120) { e.shootT = 2.4; this.shots.push({ x: e.x, y: e.y - 10, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, l: 1.6, dmg: 1, from: 'e', img: 'frostbolt', hit: new Set(), slow: true }); sfx.shoot(); }
       } else { mx = Math.cos(e.t * 0.6 + e.wobble) * 0.6; my = Math.sin(e.t * 0.8 + e.wobble) * 0.6; const dx = e.hx - e.x, dy = e.hy - e.y; if (Math.hypot(dx, dy) > 70) { const l = Math.hypot(dx, dy); mx = dx / l; my = dy / l; } }
+    } else if (e.type === 'imp') {
+      e.lift = 9 + Math.sin(e.t * 4 + e.wobble) * 3;
+      if (target) {
+        const dx = target.x - e.x, dy = target.y - e.y, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+        const want = d > 75 ? 1 : d < 50 ? -1 : 0; mx = Math.cos(a) * want + Math.cos(e.t * 2 + e.wobble) * 0.6; my = Math.sin(a) * want + Math.sin(e.t * 1.7) * 0.6;
+        e.shootT = (e.shootT ?? 1.2) - dt;
+        if (e.shootT <= 0 && d < 110) { e.shootT = 2.3; this.shots.push({ x: e.x, y: e.y - 10, vx: Math.cos(a) * 95, vy: Math.sin(a) * 95, l: 1.5, dmg: 1, from: 'e', img: 'fireball', hit: new Set() }); sfx.shoot(); }
+      } else { mx = Math.cos(e.t * 0.8 + e.wobble) * 0.6; my = Math.sin(e.t * 1.1 + e.wobble) * 0.6; const dx = e.hx - e.x, dy = e.hy - e.y; if (Math.hypot(dx, dy) > 60) { const l = Math.hypot(dx, dy); mx = dx / l; my = dy / l; } }
+    } else if (e.type === 'beetle') {
+      e.lift = 0;
+      if (target) { const a = Math.atan2(target.y - e.y, target.x - e.x); mx = Math.cos(a); my = Math.sin(a); }
+      else { mx = Math.cos(e.t * 0.3 + e.wobble) * 0.4; my = Math.sin(e.t * 0.25 + e.wobble) * 0.4; }
+      if (this.R() < 0.02) this.parts.push({ x: e.x, y: e.y - 4, vx: 0, vy: -14, l: 0.6, c: C.org, g: 0 });
     } else if (e.type === 'pebble') {
       if (target) { const a = Math.atan2(target.y - e.y, target.x - e.x); mx = Math.cos(a); my = Math.sin(a); }
       e.lift = Math.abs(Math.sin(e.t * 9)) * 2;
@@ -860,14 +908,85 @@ export class Game {
     }
   }
 
+  // ---------- the ember drake ----------
+  updateDrake(e, dt) {
+    const arenaY = 9.6 * T;
+    if (e.state === 'sleep') {
+      if (this.players.some(p => !p.down && p.y < arenaY && Math.abs(p.x - e.x) < 15 * T)) {
+        e.state = 'wake'; e.t = 0; sfx.roar(); this.shake = 7; this.events.push({ type: 'boss', on: true });
+        const n = this.players.filter(p => !p.down).length;
+        e.maxHp = e.hp = ENEMIES.drake.hp * (1 + 0.5 * (n - 1));
+      }
+      return;
+    }
+    if (e.state === 'final') { e.lift = 0; e.shakeX = Math.sin(this.t * 30) * 0.5; return; }
+    const target = this.nearestPlayer(e);
+    e.shakeX = 0;
+    if (this.R() < 0.3) this.parts.push({ x: e.x + (this.R() - 0.5) * 30, y: e.y - 20 - e.lift, vx: 0, vy: -18, l: 0.6, c: this.R() < 0.5 ? C.org : C.yel, g: 0 });
+    if (e.state === 'wake') { e.shakeX = Math.sin(e.t * 40); e.lift = Math.min(10, e.t * 10); if (e.t > 1.3) { e.state = 'walk'; e.t = 0; e.attacks = 0; } return; }
+    if (e.state === 'walk') { // hovers after you
+      e.lift = 10 + Math.sin(e.t * 3) * 3;
+      if (target) { const a = Math.atan2(target.y - 20 - e.y, target.x - e.x); this.move(e, Math.cos(a) * 30 * dt, Math.sin(a) * 30 * dt, true, true); e.face = Math.cos(a) > 0 ? 1 : -1; }
+      e.y = Math.min(e.y, 8.8 * T);
+      if (e.t > 1.8 && target) {
+        e.t = 0; e.attacks = (e.attacks || 0) + 1;
+        if (e.hp < e.maxHp * 0.55 && e.attacks % 4 === 0) e.state = 'summon';
+        else e.state = ['breath', 'dive', 'rain'][e.attacks % 3];
+        if (e.state === 'dive') { e.dx = target.x; e.dy = Math.min(target.y, 9 * T); this.rocks.push({ sx: e.dx, sy: e.dy - 160, tx: e.dx, ty: e.dy, t: 0, dur: 1.15, img: 'fireball' }); }
+      }
+      return;
+    }
+    if (e.state === 'breath') { // a cone of fire
+      e.shakeX = Math.sin(e.t * 30) * 0.6;
+      if (e.t > 0.6 && target) {
+        const a0 = Math.atan2(target.y - e.y, target.x - e.x);
+        for (let i = 0; i < 7; i++) { const a = a0 + (i / 6 - 0.5) * 0.9; this.shots.push({ x: e.x, y: e.y - 20, vx: Math.cos(a) * 115, vy: Math.sin(a) * 115, l: 1.3, dmg: 1, from: 'e', img: 'fireball', hit: new Set() }); }
+        sfx.screech(); e.state = 'walk'; e.t = -0.3;
+      }
+      return;
+    }
+    if (e.state === 'dive') { // flies up, then crashes down where you stood
+      if (e.t < 0.9) { e.lift = 10 + e.t * 60; return; }
+      e.x += (e.dx - e.x) * Math.min(1, dt * 10); e.y += (e.dy - e.y) * Math.min(1, dt * 10);
+      e.lift = Math.max(0, e.lift - dt * 260);
+      if (e.lift <= 0) {
+        sfx.slam(); this.shake = 9; this.flash = 0.35;
+        this.rings.push({ x: e.x, y: e.y, r: 8, max: 80, speed: 110, col: C.org, dmg: 3, hit: new Set(), from: 'e', ground: true });
+        this.burst(e.x, e.y, 26, [C.org, C.yel, C.d2], 2.2, 0.5);
+        this.contact(e, 3);
+        e.state = 'tired'; e.t = -0.4;
+      }
+      return;
+    }
+    if (e.state === 'tired') { e.lift = 0; e.shakeX = Math.sin(e.t * 8) * 0.3; if (e.t > 2) { e.state = 'walk'; e.t = 0; } return; }
+    if (e.state === 'rain') { // fireballs fall from the cave roof
+      e.shakeX = Math.sin(e.t * 40) * 0.8;
+      if (e.t > 0.7) {
+        for (const p of this.players) if (!p.down) for (let i = 0; i < 3; i++) this.rocks.push({ sx: p.x + (this.R() - 0.5) * 50, sy: p.y - 160, tx: p.x + (this.R() - 0.5) * 60, ty: Math.min(p.y + (this.R() - 0.5) * 40, 9 * T), t: -i * 0.25, dur: 0.9, img: 'fireball' });
+        sfx.roar(); e.state = 'walk'; e.t = -0.5;
+      }
+      return;
+    }
+    if (e.state === 'summon') {
+      e.shakeX = Math.sin(e.t * 40);
+      if (e.t > 0.8) {
+        for (let i = 0; i < 1 + this.players.length; i++) { const a = this.R() * 6.28, w = this.makeEnemy('imp', e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 16); w.maxHp = w.hp; w.hx = w.x; w.hy = w.y; this.enemies.push(w); this.burst(w.x, w.y, 8, [C.org, C.yel], 1.2); }
+        e.state = 'walk'; e.t = 0;
+      }
+    }
+  }
+
   // ---------- projectiles, clouds, rings ----------
   updateShots(dt) {
     for (const s of this.shots) {
       s.l -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
-      if (this.solid(s.x, s.y + 4, true) && s.img !== 'shard') { s.l = 0; this.burst(s.x, s.y, 5, s.img === 'water' || s.img === 'spit' ? [C.w2, C.wh] : [C.lil], 1); continue; }
+      if (s.boom && s.l <= 0) { this.explode(s); continue; }
+      if (s.img === 'fireball' && this.R() < 0.5) this.parts.push({ x: s.x, y: s.y, vx: -s.vx * 0.1, vy: -8, l: 0.3, c: this.R() < 0.5 ? C.org : C.yel, g: 0 });
+      if (this.solid(s.x, s.y + 4, true) && s.img !== 'shard') { if (s.boom) { this.explode(s); s.l = 0; continue; } s.l = 0; this.burst(s.x, s.y, 5, s.img === 'water' || s.img === 'spit' ? [C.w2, C.wh] : [C.lil], 1); continue; }
       if (s.from === 'p') {
         for (const e of this.enemies) if (this.alive(e) && !s.hit.has(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < e.r + 4) {
           s.hit.add(e); this.damage(e, s.dmg, s.vx * 0.4, s.vy * 0.4, s.owner, s.stun);
+          if (s.boom) { s.l = 0; this.explode(s); break; }
           if (!s.pierce) { s.l = 0; this.splash(s.x, s.y + 4, true); break; }
         }
       } else if (s.from === 'e') {
@@ -889,10 +1008,11 @@ export class Game {
     this.clouds = this.clouds.filter(c => c.t > 0);
 
     for (const r of this.rings) {
+      if (r.delay > 0) { r.delay -= dt; continue; }
       r.r += r.speed * dt;
       if (r.from === 'p' && (r.dmg || r.stun)) {
         for (const e of this.enemies) if (this.alive(e) && !r.hit.has(e) && Math.abs(Math.hypot(e.x - r.x, e.y - r.y) - r.r) < 8) {
-          r.hit.add(e); if (r.stun && !isBoss(e) && this.mode !== 'client') e.stun = r.stun; if (r.dmg) this.damage(e, r.dmg, 0, 0, r.owner, r.stun);
+          r.hit.add(e); if (r.stun && !isBoss(e) && this.mode !== 'client') e.stun = r.stun; if (r.burn && this.mode !== 'client') { e.burn = r.burn; e.burner = r.owner; } if (r.dmg) this.damage(e, r.dmg, 0, 0, r.owner, r.stun);
         }
       } else if (r.from === 'e') {
         for (const p of this.players) if (!r.hit.has(p) && !p.down && Math.abs(Math.hypot(p.x - r.x, (p.y - r.y) * 1.3) - r.r) < 7) {
@@ -908,6 +1028,7 @@ export class Game {
       if (k.t >= k.dur && !k.done) {
         k.done = true; sfx.land(); this.shake = Math.max(this.shake, 3);
         this.burst(k.tx, k.ty, 12, [C.s2, C.s3, C.d2], 1.6, 0.4);
+        if (k.img === 'fireball') this.burst(k.tx, k.ty - 4, 10, [C.org, C.yel, C.red], 1.4);
         for (const p of this.players) if (!p.down && Math.hypot(p.x - k.tx, p.y - k.ty) < 15) this.hurtPlayer(p, 2, k.tx, k.ty);
       }
     }
@@ -926,10 +1047,19 @@ export class Game {
     this.orbs = this.orbs.filter(o => !o.gone);
   }
 
+  explode(s) {
+    if (s.done) return; s.done = true;
+    sfx.land(); this.shake = Math.max(this.shake, 2);
+    this.burst(s.x, s.y, 16, [C.org, C.yel, C.red, C.wh], 1.6);
+    this.rings.push({ x: s.x, y: s.y + 4, r: 3, max: s.boom, speed: 160, col: C.org, dmg: 0, hit: new Set(), from: 'x' });
+    for (const e of this.enemies) if (this.alive(e) && !s.hit.has(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < s.boom + e.r) { this.damage(e, s.dmg * 0.6, (e.x - s.x) * 3, (e.y - s.y) * 3, s.owner); }
+    if (this.mode !== 'client') for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < s.boom + e.r) { e.burn = s.burn; e.burner = s.owner; }
+  }
+
   updateGate(dt) {
     const g = this.gate;
     // zone 1: evolve once. Frostfen: defeat 12 of its creatures.
-    if (!g.open && (this.zone === 1 ? this.players.some(p => p.stage >= 2) : this.zoneKills >= 12)) {
+    if (!g.open && (this.zone === 1 ? this.players.some(p => p.stage >= 2) : this.zoneKills >= this.gateNeed())) {
       g.opening = true;
     }
     if (g.opening && !g.open) {
