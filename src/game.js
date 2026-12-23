@@ -3,7 +3,7 @@
 
 import { T, rng, clamp, dist, C } from './core.js';
 import { TILE, blocksWalk, ZONE_NAMES, generateWorld } from './worldgen.js';
-import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName, isBoss, BOSS_OF_ZONE, LAST_ZONE, BAR_SIZE, CORES, CORE_OF, CORE_SLOTS, HELD_BONUS, POISON_BONUS, WEAK_TO } from './skills.js';
+import { FUSIONS, MAX_LV, SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName, isBoss, BOSS_OF_ZONE, LAST_ZONE, BAR_SIZE, CORES, CORE_OF, CORE_SLOTS, HELD_BONUS, POISON_BONUS, WEAK_TO } from './skills.js';
 import { ENEMY_ART, PALETTES } from './creatureart.js';
 import { sfx } from './audio.js';
 
@@ -130,6 +130,13 @@ export class Game {
     if (at === undefined) { if (was >= 0) return true; if (bar.length >= BAR_SIZE) return false; bar.push(k); }
     else { at = Math.min(at, bar.length); if (was >= 0) { if (at >= bar.length) at = bar.length - 1; [bar[was], bar[at]] = [bar[at], bar[was]]; } else if (at < bar.length) bar[at] = k; else if (bar.length < BAR_SIZE) bar.push(k); else return false; }
     p.sel = Math.min(p.sel, bar.length - 1); this.events.push({ type: 'hud' }); return true;
+  }
+  canFuse(p, f) { const parts = FUSIONS[f]; return !!parts && !p.skills.includes(f) && parts.every(k => p.skills.includes(k) && (p.lv[k] || 1) >= MAX_LV); }
+  fuse(p, f) { // the two parts stay; the fusion is a new skill at full level
+    if (!this.canFuse(p, f)) return false;
+    p.skills.push(f); p.lv[f] = MAX_LV; this.equip(p, f);
+    this.text(p.x, p.y - 24, SKILLS[f].name + '!', C.gold, 2, true); this.burst(p.x, p.y - 6, 18, [C.gold, C.wh, C.lil], 1.6); sfx.evolve();
+    this.events.push({ type: 'hud' }); return true;
   }
   unequip(p, k) { const bar = this.barOf(p); if (bar.length <= 1) return; p.bar = bar.filter(x => x !== k); p.sel = Math.min(p.sel, p.bar.length - 1); this.events.push({ type: 'hud' }); }
   // Boss cores: worn ones give lasting bonuses.
@@ -315,13 +322,14 @@ export class Game {
 
     if (p.dash) {
       const d = p.dash; d.t += dt;
-      const bumped = this.move(p, d.dx * 250 * dt, d.dy * 250 * dt, fly);
+      const bumped = this.move(p, d.dx * (d.speed || 250) * dt, d.dy * (d.speed || 250) * dt, fly);
       if (this.R() < 0.8) this.parts.push({ x: p.x - d.dx * 6 + (this.R() - 0.5) * 6, y: p.y - 2, vx: -d.dx * 20, vy: -10, l: 0.4, c: C.d2, g: 20 });
       for (const e of this.enemies) if (!d.hit.has(e) && this.alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r + 4) {
-        d.hit.add(e); this.damage(e, 7 * this.mul(p, 'horn'), d.dx * 140, d.dy * 140, p, 0, 'horn');
+        const src = d.src || 'horn'; d.hit.add(e); this.damage(e, (d.dmg || 7) * this.mul(p, src), d.dx * (d.knock || 140), d.dy * (d.knock || 140), p, d.stun || 0, src);
       }
       p.sq = -0.2;
-      if (d.t > 0.32 || bumped) { p.dash = null; if (bumped) { this.shake = 4; sfx.land(); } }
+      if (d.src === 'rhino') p.inv = Math.max(p.inv, 0.15);
+      if (d.t > (d.dur || 0.32) || bumped) { p.dash = null; if (bumped) { this.shake = 4; sfx.land(); } }
       return;
     }
     if (p.leap) {
@@ -392,12 +400,31 @@ export class Game {
   useSkill(p, k) {
     if (!k || p.cd[k] > 0) return;
     p.cd[k] = SKILLS[k].cd * (this.wears(p, 'frost') ? 0.8 : 1);
-    const AIM = { water: 170, web: 140, frost: 100, fireball: 140, horn: 90, phase: 90, roots: 100, hex: 160 };
+    const AIM = { water: 170, web: 140, frost: 100, fireball: 140, horn: 90, phase: 90, roots: 100, hex: 160, icelance: 200, burnnet: 140, rhino: 110, shadow: 100 };
     if (AIM[k] && !p.remote && !p.mouseAim) p.face = this.aim(p, AIM[k]); // the cursor wins over aim help
     const m = this.mul(p, k), f = p.face;
     this.kick.x += f.x * 3; this.kick.y += f.y * 3;
     if (k === 'bounce') { p.leap = { t: 0, dur: 0.36, dx: f.x, dy: f.y }; sfx.hop(); }
     else if (k === 'horn') { p.dash = { t: 0, dx: f.x, dy: f.y, hit: new Set() }; sfx.charge(); }
+    else if (k === 'rhino') { p.dash = { t: 0, dx: f.x, dy: f.y, hit: new Set(), dur: 0.5, speed: 280, dmg: 9, knock: 220, stun: 0.6, src: 'rhino' }; p.inv = Math.max(p.inv, 0.6); sfx.charge(); this.burst(p.x, p.y - 6, 10, ['#5a4a66', C.sand, C.org], 1.2); }
+    else if (k === 'icelance') { this.shots.push({ x: p.x + f.x * 8, y: p.y - 5, vx: f.x * 260, vy: f.y * 260, l: 0.85, dmg: 6 * m, from: 'p', owner: p, img: 'icelance', hit: new Set(), pierce: true, stun: 1.2, src: 'icelance' }); sfx.shards(); }
+    else if (k === 'burnnet') { this.shots.push({ x: p.x + f.x * 8, y: p.y - 5, vx: f.x * 165, vy: f.y * 165, l: 0.75, dmg: 6 * m, from: 'p', owner: p, img: 'burnnet', hit: new Set(), boom: 30, burn: 3, boomStun: 2.2, src: 'burnnet' }); sfx.shoot(); }
+    else if (k === 'thorns') {
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = i % 2 ? 38 : 22; this.rings.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d * 0.8, r: 2, max: 14, speed: 60, col: i % 2 ? '#63c74d' : '#733e39', dmg: 3.5 * m, stun: 1.6, hit: new Set(), from: 'p', owner: p, delay: (i % 2) * 0.12, ground: true, src: 'thorns' }); }
+      this.clouds.push({ x: p.x, y: p.y - 2, r: 44, t: 3, max: 3, dps: 4 * m, owner: p, tick: 0, src: 'thorns' });
+      sfx.land(); sfx.spore(); this.shake = 3;
+    }
+    else if (k === 'shadow') {
+      const hit = new Set();
+      this.burst(p.x, p.y - 6, 12, ['#7b4fd0', C.ink, C.lil], 1.2);
+      for (let d = 0; d < 72; d += 4) {
+        if (this.move(p, f.x * 4, f.y * 4, this.flies(p))) break;
+        if (d % 8 === 0) this.parts.push({ x: p.x, y: p.y - 6, vx: 0, vy: -6, l: 0.5, c: d % 16 ? '#7b4fd0' : C.lil, g: 0 });
+        for (const e of this.enemies) if (this.alive(e) && !hit.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 10) { hit.add(e); this.damage(e, 7 * m, f.x * 60, f.y * 60, p, 0.8, 'shadow'); }
+      }
+      for (let i = 0; i < 5; i++) { const a = Math.atan2(f.y, f.x) + (i - 2) * 0.6; this.shots.push({ x: p.x, y: p.y - 8, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, l: 1.8, dmg: 4.5 * m, from: 'p', owner: p, img: 'hex', hit: new Set(), home: true, src: 'shadow' }); }
+      p.inv = Math.max(p.inv, 0.7); sfx.screech();
+    }
     else if (k === 'spore') { const big = this.is(p, 'mushroom') ? 1.4 : 1; this.clouds.push({ x: p.x, y: p.y - 2, r: (28 + p.stage * 3) * big, t: 2.8 * big, max: 2.8 * big, dps: 5.5 * m, owner: p, tick: 0, src: 'spore' }); sfx.spore(); this.burst(p.x, p.y - 6, 14, ['#9a7b4f', '#c9b48a', C.g4], 1.6); }
     else if (k === 'water') { this.shots.push({ x: p.x + f.x * 8, y: p.y - 5 + f.y * 4, vx: f.x * 200, vy: f.y * 200, l: 0.8, dmg: 3 * m, from: 'p', owner: p, img: 'water', hit: new Set(), pierce: this.is(p, 'frog'), src: 'water' }); sfx.shoot(); }
     else if (k === 'web') {
@@ -471,7 +498,7 @@ export class Game {
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.shots.push({ x: p.x, y: p.y - 6, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, l: 0.6, dmg: 4 * m, from: 'p', owner: p, img: 'shard', pierce: true, hit: new Set(), a, src: 'crystal', cast }); }
       sfx.shards(); this.shake = 3;
     }
-    if (this.net && k !== 'bounce' && k !== 'horn' && k !== 'pounce') this.net.send('cast', k, Math.round(p.x), Math.round(p.y), Math.round(f.x * 100), Math.round(f.y * 100), p.stage);
+    if (this.net && k !== 'bounce' && k !== 'horn' && k !== 'rhino' && k !== 'pounce') this.net.send('cast', k, Math.round(p.x), Math.round(p.y), Math.round(f.x * 100), Math.round(f.y * 100), p.stage);
     this.events.push({ type: 'hud' });
   }
   // Another player's skill, shown here as harmless effects (their own page does the damage).
@@ -489,6 +516,10 @@ export class Game {
     else if (k === 'phase') this.burst(x, y - 6, 12, ['#c0f0e0', C.wh, C.lil], 1.4);
     else if (k === 'roots') for (let i = 0; i < 5; i++) this.rings.push({ x: x + fx * (14 + i * 13), y: y + fy * (14 + i * 13), r: 2, max: 13, speed: 60, col: i % 2 ? '#63c74d' : '#733e39', dmg: 0, hit: new Set(), from: 'x', delay: i * 0.07, ground: true });
     else if (k === 'hex') for (let i = 0; i < 3; i++) { const a = Math.atan2(fy, fx) + (i - 1) * 0.7; this.shots.push({ x, y: y - 8, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, l: 1.2, dmg: 0, from: 'x', img: 'hex', hit: new Set() }); }
+    else if (k === 'icelance') this.shots.push({ x: x + fx * 8, y: y - 5, vx: fx * 260, vy: fy * 260, l: 0.85, dmg: 0, from: 'x', img: 'icelance', pierce: true, hit: new Set() });
+    else if (k === 'burnnet') this.shots.push({ x: x + fx * 8, y: y - 5, vx: fx * 165, vy: fy * 165, l: 0.75, dmg: 0, from: 'x', img: 'burnnet', hit: new Set() });
+    else if (k === 'thorns') { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = i % 2 ? 38 : 22; this.rings.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.8, r: 2, max: 14, speed: 60, col: i % 2 ? '#63c74d' : '#733e39', dmg: 0, hit: new Set(), from: 'x', delay: (i % 2) * 0.12, ground: true }); } this.clouds.push({ x, y: y - 2, r: 44, t: 3, max: 3, dps: 0, owner: p, tick: 0, cosmetic: true }); }
+    else if (k === 'shadow') { this.burst(x, y - 6, 12, ['#7b4fd0', C.ink, C.lil], 1.4); const a0 = Math.atan2(fy, fx); for (let i = 0; i < 5; i++) { const a = a0 + (i - 2) * 0.6; this.shots.push({ x: x + fx * 60, y: y - 8 + fy * 60, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, l: 1.2, dmg: 0, from: 'x', img: 'hex', hit: new Set() }); } }
     else if (k === 'blizzard') this.clouds.push({ x, y: y - 2, r: 44 + stage * 3, t: 3.2, max: 3.2, dps: 0, owner: p, tick: 0, snow: true, follow: p, cosmetic: true });
     const near = this.localPlayers.some(q => Math.hypot(q.x - x, q.y - y) < 200);
     if (near) ({ spore: sfx.spore, water: sfx.shoot, wings: sfx.screech, crystal: sfx.shards }[k] || (() => {}))();
@@ -662,7 +693,7 @@ export class Game {
     if (e.exposed > 0) bonus *= 1.3; // dazed by a screech, bosses too
     // marks and burns also land when the hit came from another player's page
     if (src === 'wings') e.exposed = 4;
-    if ((src === 'fireball' || src === 'inferno') && !(e.burn > 0)) { e.burn = src === 'inferno' ? 3 : 2; e.burner = by; }
+    if ((src === 'fireball' || src === 'inferno' || src === 'burnnet') && !(e.burn > 0)) { e.burn = src === 'inferno' ? 3 : 2; e.burner = by; }
     n *= bonus;
     const armor = ENEMIES[e.type].armor;
     if (armor && !(e.stun > 0 || e.daze > 0) && src !== 'horn') n *= 1 - armor; // hard shells: stun them or gore them
@@ -1238,7 +1269,7 @@ export class Game {
     sfx.land(); this.shake = Math.max(this.shake, 2);
     this.burst(s.x, s.y, 16, [C.org, C.yel, C.red, C.wh], 1.6);
     this.rings.push({ x: s.x, y: s.y + 4, r: 3, max: s.boom, speed: 160, col: C.org, dmg: 0, hit: new Set(), from: 'x' });
-    for (const e of this.enemies) if (this.alive(e) && !s.hit.has(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < s.boom + e.r) { this.damage(e, s.dmg * 0.6, (e.x - s.x) * 3, (e.y - s.y) * 3, s.owner, 0, s.src); }
+    for (const e of this.enemies) if (this.alive(e) && !s.hit.has(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < s.boom + e.r) { this.damage(e, s.dmg * 0.6, (e.x - s.x) * 3, (e.y - s.y) * 3, s.owner, s.boomStun || 0, s.src); }
     if (this.mode !== 'client') for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < s.boom + e.r) { e.burn = s.burn; e.burner = s.owner; }
   }
 

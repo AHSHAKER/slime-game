@@ -4,7 +4,7 @@
 import { generateWorld } from '../src/worldgen.js';
 import { Game } from '../src/game.js';
 import { T } from '../src/core.js';
-import { EVOLVE_AT } from '../src/skills.js';
+import { EVOLVE_AT, FUSIONS, SKILLS } from '../src/skills.js';
 
 globalThis.setTimeout = (f) => f(); // win message fires at once
 let fails = 0;
@@ -188,6 +188,19 @@ ok(!g.portal || g.zone === 4, 'no portal after the last zone');
   for (let i = 0; i < 5; i++) h.gain(q, { type: 'boar' });
   h.winZone(q); ok(q.branch === 'boar', `eating five boars before the golem reshapes into a Horned slime (got ${q.branch})`);
   h.chests.add(1); const h2 = new Game(generateWorld(77)); h2.chests = new Set([1]); h2.setupWorld(generateWorld(77, 1)); ok(h2.world.objects.find(o => o.kind === 'chest').opened, 'an opened chest stays open for that zone');
+}
+// fusions: two level 5 skills fuse into a stronger one; both parts stay
+{
+  for (const [f, parts] of Object.entries(FUSIONS)) {
+    const g = new Game(generateWorld(31)); const p = g.players[0]; p.stage = 2; p.skills = parts.slice(); p.lv = { [parts[0]]: 5, [parts[1]]: 4 }; p.bar = null;
+    ok(!g.fuse(p, f), `${f} cannot fuse while a part is below level 5`);
+    p.lv[parts[1]] = 5; ok(g.fuse(p, f) && p.skills.includes(f) && parts.every(k => p.skills.includes(k)) && g.barOf(p).includes(f), `${f} fuses, goes on the bar, and keeps both parts`);
+    ok(!g.fuse(p, f), `${f} cannot fuse twice`);
+    g.enemies = []; const e = g.makeEnemy('boar', p.x + 30, p.y); e.hp = e.maxHp = 999; g.enemies.push(e); g.spawnTimer = 1e9;
+    p.face = { x: 1, y: 0 }; p.sel = g.barOf(p).indexOf(f);
+    for (let i = 0; i < 90; i++) g.update(1 / 60, [{ x: 0, y: 0, attack: i === 0 }]);
+    ok(e.hp < 999, `${SKILLS[f].name} hurts an enemy in front (hp ${e.hp})`);
+  }
 }
 console.log(fails ? `${fails} failures` : 'all play checks pass');
 process.exit(fails ? 1 : 0);

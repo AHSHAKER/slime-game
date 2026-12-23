@@ -303,6 +303,8 @@ export function buildEnemyArt() {
   A.shard = sprite(['l', 'c', 'c'], { l: C.wh, c: C.lil });
   A.rock = sprite(['.ss.', 'slss', 'sssd', '.dd.'], { s: C.s2, l: C.s3, d: C.s1 });
   A.orb = sprite(['.g.', 'glg', '.g.'], { g: C.w2, l: C.wh }, false);
+  A.icelance = sprite(['......cc', 'ccccccwc', 'ccccccwc', '......cc'], { c: '#2ce8f5', w: C.wh });
+  A.burnnet = sprite(['o.y.o', '.oyo.', 'yyoyy', '.oyo.', 'o.y.o'], { o: '#f77622', y: '#fee761' }, false);
   return A;
 }
 
@@ -325,6 +327,11 @@ export function skillIcons() {
     phase: url(sprite(['..ww...', '.wkwk..', 'wwwww.w', 'wwwww.w', 'w.w.w.w'], { w: '#c0f0e0', k: C.ink })),
     roots: url(sprite(['.g...g.', '.gg.gg.', '..bgb..', 'b.bbb.b', 'bbbbbbb'], { g: '#63c74d', b: '#733e39' })),
     hex: url(sprite(['...p...', '..ppp..', '.ppgpp.', 'pyyyyyp', '..ggg..'], { p: '#7b4fd0', y: '#fee761', g: '#63c74d' })),
+    icelance: url(sprite(['......cw', '.....cwc', '....cwc.', '...cwc..', 'b.cwc...', '.bbc....', '.bb.....', 'b..b....'], { c: '#2ce8f5', w: C.wh, b: C.w1 })),
+    burnnet: url(sprite(['o..y..o', '.o.y.o.', '..yyy..', 'yyywyyy', '..yyy..', '.o.y.o.', 'o..y..o'], { o: '#f77622', y: '#fee761', w: C.wh }, false)),
+    rhino: url(sprite(['.......s', '......ss', '..ppppss', '.pllllp.', 'pllllllp', 'pppppppp', '.p.p.p.p'], { s: C.sand, p: '#5a4a66', l: '#f77622' })),
+    thorns: url(sprite(['g..p..g', '.g.g.g.', '..bpb..', 'pgbbbgp', '..bbb..', '.g.b.g.', 'g..p..g'], { g: '#63c74d', b: '#733e39', p: C.red })),
+    shadow: url(sprite(['..kkk..', '.kpppk.', 'kpypypk', 'kpppppk', 'kpkpkpk', 'k.k.k.k'], { k: C.ink, p: '#7b4fd0', y: '#fee761' })),
     ...Object.fromEntries([['stone', '#8b9bb4', '#c0cbdc'], ['frost', '#0099db', '#bfe6ff'], ['ember', '#e4572e', '#fee761'], ['bog', '#3e8948', '#d8ffb0']].map(([n, a, b]) =>
       ['core_' + n, url(sprite(['...kk...', '..kaak..', '.kabbak.', 'kaabbaak', 'kaaaaaak', '.kaaaak.', '..kaak..', '...kk...'], { k: C.ink, a, b }))])),
     book: url(sprite(['.kkkkkk.', 'krrrrrrk', 'krryyrrk', 'krryyrrk', 'krrrrrrk', 'kwwwwwwk', '.kkkkkk.'], { k: C.ink, r: '#9e2835', y: C.gold, w: '#ead4aa' })),

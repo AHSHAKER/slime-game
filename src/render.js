@@ -200,7 +200,9 @@ export class Renderer {
     const g = this.g, X = Math.round(s.x - camX), Y = Math.round(s.y - camY);
     if (s.img === 'shard') { const dx = Math.cos(s.a), dy = Math.sin(s.a); px(g, C.wh, X, Y); px(g, C.lil, Math.round(X - dx * 1.5), Math.round(Y - dy * 1.5)); px(g, C.vio, Math.round(X - dx * 3), Math.round(Y - dy * 3)); return; }
     g.globalAlpha = 0.3; px(g, C.ink, X - 1, Y + 6, 3, 1); g.globalAlpha = 1;
-    const im = ENEMY_ART[s.img]; g.drawImage(im, X - (im.width >> 1), Y - (im.height >> 1));
+    const im = ENEMY_ART[s.img];
+    if (s.img === 'icelance') { g.save(); g.translate(X, Y); g.rotate(Math.atan2(s.vy, s.vx)); g.drawImage(im, -(im.width >> 1), -(im.height >> 1)); g.restore(); return; }
+    g.drawImage(im, X - (im.width >> 1), Y - (im.height >> 1));
   }
 
   drawAmbient(camX, camY) {

@@ -1,13 +1,13 @@
 // The skill book: your slime's page (form, branch, hearts, power) and every stolen skill.
 // Pick up to six skills for the action bar; the rest wait here until you want them.
 
-import { SKILLS, SKILL_ORDER, BRANCHES, STAGE_HP, BAR_SIZE, stageName, ENEMIES, CORES, CORE_ORDER, CORE_SLOTS, WEAK_TO } from './skills.js';
+import { FUSIONS, FUSION_ORDER, MAX_LV, SKILLS, SKILL_ORDER, BRANCHES, STAGE_HP, BAR_SIZE, stageName, ENEMIES, CORES, CORE_ORDER, CORE_SLOTS, WEAK_TO } from './skills.js';
 import { drawSlime, PALETTES, EVOLVED } from './creatureart.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const STRONG = {}; for (const [t, ks] of Object.entries(WEAK_TO)) for (const k of ks) (STRONG[k] = STRONG[k] || []).push(ENEMIES[t].name);
-const HOLDS = new Set(['web', 'roots', 'frost', 'wings', 'phase', 'tail', 'blizzard']);
+const HOLDS = new Set(['web', 'roots', 'frost', 'wings', 'phase', 'tail', 'blizzard', 'icelance', 'burnnet', 'rhino', 'thorns', 'shadow']);
 const SOURCE = Object.fromEntries(Object.entries(ENEMIES).filter(([, d]) => d.skill).map(([t, d]) => [d.skill, d.name]));
 
 export class SkillBook {
@@ -33,6 +33,8 @@ export class SkillBook {
     }
     if (act === 'skill') { this.pick = k; }
     if (act === 'core') { this.pick = 'core:' + k; }
+    if (act === 'fusion') { this.pick = p.skills.includes(k) ? k : 'fuse:' + k; }
+    if (act === 'fuse') { const f = this.pick.slice(5); if (G.fuse(p, f)) { this.pick = f; this.note = G.barOf(p).includes(f) ? 'Fused and put on your bar.' : 'Fused. Tap a bar slot to swap it in.'; } }
     if (act === 'wear') { const c = this.pick.slice(5), on = (p.coreOn || []).includes(c); if (!G.wearCore(p, c, !on)) this.note = `You can wear ${CORE_SLOTS} cores. Take one off first.`; }
     if (act === 'equip') {
       if (bar.includes(this.pick)) { if (bar.length > 1) G.unequip(p, this.pick); else this.note = 'Keep at least one skill on your bar.'; }
@@ -54,7 +56,7 @@ export class SkillBook {
       ['Hearts', `${Math.ceil(p.hp / 2)} / ${p.maxHp / 2}`],
       ['Skill power', power + '%'],
       ['Creatures eaten', eaten],
-      ['Skills stolen', `${p.skills.length} / ${SKILL_ORDER.length}`]
+      ['Skills stolen', `${p.skills.filter(k => !FUSIONS[k]).length} / ${SKILL_ORDER.length}`], ['Fusions', `${p.skills.filter(k => FUSIONS[k]).length} / ${FUSION_ORDER.length}`]
     ].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     const passives = [];
     if (br) passives.push(`<li><b>${esc(br.name)}</b>${esc(br.perk)}</li>`);
@@ -78,6 +80,19 @@ export class SkillBook {
     $('#bookCores').innerHTML = CORE_ORDER.map(c => owned.includes(c)
       ? `<button class="slot${this.pick === 'core:' + c ? ' sel' : ''}${on.includes(c) ? ' on' : ''}" data-act="core" data-k="${c}" aria-label="${CORES[c].name}"><img alt="" src="${I['core_' + c]}"></button>`
       : `<div class="slot locked" title="Beat the ${ENEMIES[CORES[c].boss].name} to get it"><img alt="" src="${I.lock}"></div>`).join('') + `<span class="cnote">${on.length} of ${CORE_SLOTS} worn</span>`;
+    // fusions: hidden until you own both parts
+    $('#bookFusions').innerHTML = FUSION_ORDER.map(f => {
+      const parts = FUSIONS[f], known = parts.every(k => p.skills.includes(k)), have = p.skills.includes(f);
+      if (!known) return `<div class="slot locked fq" title="Steal the right two skills to find this fusion">???</div>`;
+      return `<button class="slot${this.pick === f || this.pick === 'fuse:' + f ? ' sel' : ''}${have ? (bar.includes(f) ? ' on' : '') : G.canFuse(p, f) ? ' ready' : ' dim'}" data-act="fusion" data-k="${f}" aria-label="${SKILLS[f].name}"><img alt="" src="${I[f]}"></button>`;
+    }).join('');
+    if (String(this.pick).startsWith('fuse:')) {
+      const f = this.pick.slice(5), S = SKILLS[f], [a, b] = FUSIONS[f], ok = G.canFuse(p, f);
+      $('#bookInfo').innerHTML = `<div class="ttl"><img alt="" src="${I[f]}"><div><b>${S.name}</b><small><span class="role">Fusion</span> ${S.cd} s cooldown</small></div></div>
+        <p>${S.desc}.</p><p class="combo">Needs ${SKILLS[a].name} (level ${p.lv[a] || 1} of ${MAX_LV}) and ${SKILLS[b].name} (level ${p.lv[b] || 1} of ${MAX_LV}). Both stay in your book.</p>
+        <button class="btn small" data-act="fuse"${ok ? '' : ' disabled'}>${ok ? 'Fuse' : `Both need level ${MAX_LV}`}</button><p class="note">${this.note || ''}</p>`;
+      return;
+    }
     if (String(this.pick).startsWith('core:')) {
       const c = this.pick.slice(5), C = CORES[c], worn = on.includes(c);
       $('#bookInfo').innerHTML = `<div class="ttl"><img alt="" src="${I['core_' + c]}"><div><b>${C.name}</b><small>From the ${ENEMIES[C.boss].name} · ${worn ? 'worn' : 'not worn'}</small></div></div>
@@ -88,8 +103,8 @@ export class SkillBook {
     const k = this.pick, S = SKILLS[k];
     if (S) {
       const lv = p.lv[k] || 1, on = bar.includes(k);
-      $('#bookInfo').innerHTML = `<div class="ttl"><img alt="" src="${I[k]}"><div><b>${S.name}</b><small><span class="role">${S.role || 'Skill'}</span> Level ${lv} of 5 · ${S.cd} s cooldown${SOURCE[k] ? ' · from the ' + SOURCE[k] : ''}</small></div></div>
-        <p>${S.desc}.</p>${HOLDS.has(k) ? '<p class="combo">Combo: enemies it holds or dizzies take 50% more damage from your next hits.</p>' : ''}${k === 'spore' ? '<p class="combo">Combo: poisoned enemies take 25% more damage from everything.</p>' : ''}${STRONG[k] ? `<p class="combo">Strong against: ${STRONG[k].join(', ')}.</p>` : ''}<div class="pips">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= lv ? 'on' : ''}"></i>`).join('')}<span>Eat more to level up</span></div>
+      $('#bookInfo').innerHTML = `<div class="ttl"><img alt="" src="${I[k]}"><div><b>${S.name}</b><small><span class="role">${S.role || 'Skill'}</span> ${FUSIONS[k] ? '' : `Level ${lv} of 5 · `}${S.cd} s cooldown${SOURCE[k] ? ' · from the ' + SOURCE[k] : ''}</small></div></div>
+        <p>${S.desc}.</p>${HOLDS.has(k) ? '<p class="combo">Combo: enemies it holds or dizzies take 50% more damage from your next hits.</p>' : ''}${k === 'spore' ? '<p class="combo">Combo: poisoned enemies take 25% more damage from everything.</p>' : ''}${STRONG[k] ? `<p class="combo">Strong against: ${STRONG[k].join(', ')}.</p>` : ''}${FUSIONS[k] ? `<p class="combo">Fused from ${FUSIONS[k].map(x => SKILLS[x].name).join(' and ')}.</p>` : `<div class="pips">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= lv ? 'on' : ''}"></i>`).join('')}<span>Eat more to level up</span></div>`}
         <button class="btn small" data-act="equip">${on ? 'Take off the bar' : this.slot >= 0 ? `Put in slot ${this.slot + 1}` : 'Put on the bar'}</button><p class="note">${this.note || ''}</p>`;
     }
   }

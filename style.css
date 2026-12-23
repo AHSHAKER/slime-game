@@ -176,3 +176,7 @@ body.touch #hud0 .skills, body.touch #hud0 .tip { display: none; }
 #tBar button { position: relative; overflow: hidden; }
 #tBar .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(24,20,37,.7); pointer-events: none; }
 #tBar em { position: absolute; right: 3px; bottom: 1px; font: 700 11px "Pixelify Sans"; color: var(--gold); font-style: normal; z-index: 1; }
+.bk-grid .slot.fq { font: 700 12px 'Pixelify Sans', monospace; color: var(--mute); display: grid; place-items: center; }
+.bk-grid .slot.dim img { opacity: .45; }
+.bk-grid .slot.ready { box-shadow: 0 0 0 2px var(--gold, #feae34); animation: fuseglow 1.2s ease-in-out infinite alternate; }
+@keyframes fuseglow { to { box-shadow: 0 0 0 2px var(--gold, #feae34), 0 0 10px var(--gold, #feae34); } }
