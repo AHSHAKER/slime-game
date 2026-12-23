@@ -6,7 +6,7 @@ import { buildEnemyArt, drawSlime, PALETTES, EVOLVED } from './creatureart.js';
 import { Game, VIEW_W, VIEW_H } from './game.js';
 import { Renderer } from './render.js';
 import { Hud } from './hud.js';
-import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
+import { touch, readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
 import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
 import { BOSS_OF_ZONE, BAR_SIZE, STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
@@ -24,7 +24,7 @@ const hud = new Hud(game);
 setupTouch(document.body);
 setupMouse($('#stage'), VIEW_W, VIEW_H);
 
-let swipeT = 0, state = 'title', last = performance.now(), transport = null, saveT = 0, progressKey = 'slime-progress-solo';
+let swipeT = 0, hintShown = false, state = 'title', last = performance.now(), transport = null, saveT = 0, progressKey = 'slime-progress-solo';
 
 // Fit the stage to the window, at a whole-number pixel scale when there is room.
 function fit() {
@@ -135,6 +135,7 @@ const book = new SkillBook(game, skillIcons());
 function openBook() { if (state !== 'play') return; state = 'book'; book.show(); }
 function closeBook() { if (state !== 'book') return; book.hide(); state = 'play'; game.events.push({ type: 'hud' }); }
 book.onClose = () => { state = 'play'; game.events.push({ type: 'hud' }); };
+book.onPause = () => { state = 'pause'; $('#pause').hidden = false; game.events.push({ type: 'hud' }); };
 $('#hud').addEventListener('pointerdown', e => {
   const p = game.localPlayers[0], el = e.target.closest('#hud0 .slot[data-k], #hud0 .page');
   if (!p || !el) return;
@@ -191,7 +192,10 @@ function loop(now) {
     while (game.events.length) { const ev = game.events.shift(); if (ev.type === 'newZone') { ren.rebuild(); hud.banner(['Sunny meadow', 'Frostfen', 'Ember caves', 'Gloom marsh'][ev.zone - 1], ['', 'Beat 12 creatures to crack the ice gate', 'Beat 10 creatures to open the basalt gate. Lava burns!', 'Beat 10 creatures to clear the bramble gate. The bog slows you'][ev.zone - 1]); } hud.handle(ev); }
     hud.tick(dt);
     // phones: once, tell new players how to move, since there is no stick on screen
-    if (document.body.classList.contains('touch') && !store.get('slime-swipe-hint') && (swipeT += dt) > 1.2) { store.set('slime-swipe-hint', 1); hud.toast('Swipe anywhere to move. Tap a skill to cast it.'); }
+    if (document.body.classList.contains('touch') && !store.get('slime-swipe-hint')) {
+      if (Math.hypot(touch.x, touch.y) > 0.5) store.set('slime-swipe-hint', 1); // seen once they have really swiped
+      else if (!(hud.bannerT > 0) && (swipeT += dt) > 0.8 && !hintShown) { hintShown = true; hud.toast('Swipe anywhere to move. Tap a skill to cast it.'); } // after the zone banner
+    }
     saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }
   } else if (state === 'pause') {
     if (wasPressed('Escape') || wasPressed('KeyP')) { state = 'play'; $('#pause').hidden = true; }

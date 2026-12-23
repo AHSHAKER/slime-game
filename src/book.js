@@ -27,6 +27,7 @@ export class SkillBook {
     const G = this.game, p = this.p, bar = G.barOf(p), act = t.dataset.act, k = t.dataset.k;
     this.note = '';
     if (act === 'close') { this.hide(); this.onClose?.(); return; }
+    if (act === 'pause') { this.hide(); this.onPause?.(); return; } // phones have no P key
     if (act === 'bar') { // a bar slot: swap the picked skill into it, or pick what is there
       const i = +t.dataset.i;
       if (this.pick && !bar.includes(this.pick)) { G.equip(p, this.pick, i); this.slot = -1; }
@@ -95,7 +96,7 @@ export class SkillBook {
     const power = Math.round((1 + 0.35 * (p.stage - 1)) * 100);
     $('#bookWho').innerHTML = `<b>${esc(p.name)}</b><span>${esc(stageName(p))}</span>`;
     $('#bookStats').innerHTML = [
-      ['Form', ['Slime', 'Evolved slime', 'Crystal slime'][p.stage - 1]],
+      ['Stage', `${p.stage} of 3`],
       ['Hearts', `${Math.ceil(p.hp / 2)} / ${p.maxHp / 2}`],
       ['Skill power', power + '%'],
       ['Creatures eaten', p.eats || eaten],
