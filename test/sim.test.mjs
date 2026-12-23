@@ -41,7 +41,7 @@ ok(g.gate.open, 'gate should open after evolving');
   ok(Number.isFinite(q.x), 'all eight skills run');
 }
 // 4. boss fight: both players walk in and spam skills at the golem
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.down = false; q.hp = q.maxHp; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water']; q.lv = { bounce: 3, spore: 3, horn: 3, wings: 2, water: 3 }; }
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.down = false; q.hp = q.maxHp; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water']; q.bar = null; q.lv = { bounce: 3, spore: 3, horn: 3, wings: 2, water: 3 }; }
 let woke = false, frames = 0;
 while (g.boss.state !== 'final' && frames < 60 * 240) {
   frames++;
@@ -75,7 +75,7 @@ ok(g.boss && g.boss.type === 'yeti', 'the yeti waits in its cave');
 for (let k = 0; k < 12; k++) g.countKill();
 for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.gate.open, 'beating 12 creatures opens the ice gate');
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'pounce']; q.lv = { bounce: 3, water: 3, frost: 3, pounce: 3 }; }
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'pounce']; q.bar = null; q.lv = { bounce: 3, water: 3, frost: 3, pounce: 3 }; }
 frames = 0;
 while (g.boss.state !== 'final' && frames < 60 * 300) {
   frames++;
@@ -118,7 +118,7 @@ ok(Number.isFinite(p.x) && p.parts.flame && p.parts.shell, 'Fireball, Shell Guar
 for (let k = 0; k < 10; k++) g.countKill();
 for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.gate.open, 'beating 10 creatures opens the basalt gate');
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.bar = null; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
 frames = 0; const seen = new Set();
 while (g.boss.state !== 'final' && frames < 60 * 300) {
   frames++; seen.add(g.boss.state);
@@ -151,7 +151,7 @@ for (let k = 0; k < 10; k++) g.countKill();
 for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.gate.open, 'beating 10 creatures clears the bramble gate');
 g.enemies = g.enemies.filter(e => e === g.boss);
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.bar = null; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
 frames = 0; const seen4 = new Set();
 while (g.boss.state !== 'final' && frames < 60 * 300) {
   frames++; seen4.add(g.boss.state);
@@ -170,5 +170,14 @@ const wb = g.boss; p.x = wb.x - 10; p.y = wb.y; p.eating = null; p.leap = p.dash
 g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.won && p.skills.includes('hex'), 'eating the witch clears the Gloom marsh and gives Hex');
 ok(!g.portal || g.zone === 4, 'no portal after the last zone');
+{ // the action bar holds six skills; the rest wait in the skill book
+  const q = g.players[1]; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water', 'web']; q.lv = {}; for (const k of q.skills) q.lv[k] = 1; q.bar = null;
+  ok(g.barOf(q).length === 6, 'six skills fill the bar');
+  const e = g.makeEnemy('spider', q.x, q.y); e.maxHp = e.hp; g.gain(q, { type: 'lizard' });
+  ok(q.skills.includes('tail') && !g.barOf(q).includes('tail'), 'a seventh skill goes into the book, not the bar');
+  ok(g.equip(q, 'tail', 2) && g.barOf(q)[2] === 'tail' && g.barOf(q).length === 6, 'equipping into a slot swaps the old skill out');
+  g.unequip(q, 'tail'); ok(!g.barOf(q).includes('tail') && g.barOf(q).length === 5, 'a skill can be taken off the bar');
+  q.sel = 4; q.cd = {}; g.update(dt, [{}, { slot: 1 }]); ok(q.sel === 1, 'number keys pick bar slots');
+}
 console.log(fails ? `${fails} failures` : 'all play checks pass');
 process.exit(fails ? 1 : 0);

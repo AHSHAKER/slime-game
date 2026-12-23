@@ -325,6 +325,7 @@ export function skillIcons() {
     phase: url(sprite(['..ww...', '.wkwk..', 'wwwww.w', 'wwwww.w', 'w.w.w.w'], { w: '#c0f0e0', k: C.ink })),
     roots: url(sprite(['.g...g.', '.gg.gg.', '..bgb..', 'b.bbb.b', 'bbbbbbb'], { g: '#63c74d', b: '#733e39' })),
     hex: url(sprite(['...p...', '..ppp..', '.ppgpp.', 'pyyyyyp', '..ggg..'], { p: '#7b4fd0', y: '#fee761', g: '#63c74d' })),
+    book: url(sprite(['.kkkkkk.', 'krrrrrrk', 'krryyrrk', 'krryyrrk', 'krrrrrrk', 'kwwwwwwk', '.kkkkkk.'], { k: C.ink, r: '#9e2835', y: C.gold, w: '#ead4aa' })),
     blizzard: url(sprite(['..cccc..', '.cwwwwc.', 'cwwwwwwc', '.cccccc.', 'w.w..w.w', '.w..w..w'], { c: '#8ec5ec', w: C.wh })),
     crystal: url(sprite(['..c..', '.clc.', '.clc.', 'cclcc', 'clccc', '.ccc.'], { c: C.vio, l: C.lil })),
     lock: url(sprite(['.sss.', 's...s', 'sssss', 'ssdss', 'sssss'], { s: C.s2, d: C.s0 })),

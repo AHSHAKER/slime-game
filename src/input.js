@@ -13,7 +13,7 @@ addEventListener('blur', () => keys.clear());
 
 const MAPS = [
   { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], attack: ['Space', 'KeyJ'], eat: ['KeyE', 'KeyK'], next: ['KeyQ', 'KeyL'],
-    slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'] },
+    slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'], book: ['KeyK', 'Tab', 'KeyI'] },
   { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], attack: ['Enter', 'NumpadEnter'], eat: ['ShiftRight', 'Numpad0', 'Period'],
     next: ['Slash', 'NumpadDecimal'], slots: [] }
 ];

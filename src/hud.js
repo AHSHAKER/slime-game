@@ -2,7 +2,7 @@
 
 import { C, T, mk } from './core.js';
 import { TILE } from './worldgen.js';
-import { SKILLS, EVOLVE_AT, stageName } from './skills.js';
+import { SKILLS, EVOLVE_AT, stageName, BAR_SIZE } from './skills.js';
 import { drawSlime, PALETTES, EVOLVED, skillIcons, SLOT_COLORS } from './creatureart.js';
 import { ZONE_NAMES, ZONE_NAMES_2, ZONE_NAMES_3, ZONE_NAMES_4 } from './worldgen.js';
 import { ENEMIES } from './skills.js';
@@ -31,6 +31,7 @@ export class Hud {
   }
 
   refresh() {
+    const G = this.game;
     this.game.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
       P.nm.innerHTML = `${esc(pl.name)} <small>· ${stageName(pl)}</small>`;
@@ -40,20 +41,19 @@ export class Hud {
       if (P.hs !== hs) { P.hs = hs; P.hearts.innerHTML = hearts.map(h => `<img alt="" src="${this.icons[h]}">`).join(''); }
       P.evo.style.width = (pl.stage === 1 ? pl.essence / EVOLVE_AT * 100 : 100) + '%';
       P.evo.parentElement.classList.toggle('full', pl.stage > 1);
-      const keys = i === 0 ? ['1', '2', '3', '4', '5', '6', '7', '8'] : [];
-      const sig = pl.skills.join() + '|' + pl.sel + '|' + pl.skills.map(k => pl.lv[k]).join();
+      const keys = i === 0 ? ['1', '2', '3', '4', '5', '6'] : [], bar = G.barOf(pl);
+      const sig = bar.join() + '|' + pl.skills.length + '|' + pl.sel + '|' + bar.map(k => pl.lv[k]).join();
       if (sig !== P.sig) {
         P.sig = sig;
         let html = '';
-        const page = Math.floor(pl.sel / 8) * 8, pages = Math.ceil(pl.skills.length / 8);
-        for (let k = 0; k < 8; k++) {
-          const id = pl.skills[page + k];
-          html += id ? `<div class="slot${page + k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k] || ''}</kbd><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></div>`
+        for (let k = 0; k < BAR_SIZE; k++) {
+          const id = bar[k];
+          html += id ? `<div class="slot${k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k] || ''}</kbd><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></div>`
             : `<div class="slot empty"><img alt="" src="${this.icons.lock}"></div>`;
         }
-        if (pages > 1) html += `<div class="page" title="Press 9 (or swap skill) for the other skills"><kbd>${i === 0 ? '9' : ''}</kbd>${page / 8 + 1}/${pages}</div>`;
+        if (i === 0) html += `<div class="page book" title="Skill book (K): pick which skills go on your bar"><kbd>K</kbd>${this.icons.book ? `<img alt="" src="${this.icons.book}">` : 'Book'}${pl.skills.length > bar.length ? `<b>${pl.skills.length - bar.length}</b>` : ''}</div>`;
         P.skills.innerHTML = html;
-        const cur = pl.skills[pl.sel];
+        const cur = bar[pl.sel];
         P.tip.textContent = cur ? `${SKILLS[cur].name}: ${SKILLS[cur].desc}` : '';
       }
     });
