@@ -67,7 +67,7 @@ body.touch #touchui { display: block; position: absolute; inset: 0; pointer-even
 #stick i { width: 42%; aspect-ratio: 1; border-radius: 50%; background: rgba(192,203,220,.75); box-shadow: 0 0 0 3px var(--ink); }
 .tbtns { position: absolute; right: 3%; bottom: 6%; display: flex; gap: 8px; align-items: end; pointer-events: auto; }
 .tbtns button { font: 700 12px "Pixelify Sans"; color: var(--text); background: rgba(24,20,37,.6); border: 0; width: 52px; height: 52px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--edge); }
-#tAttack { width: 64px; height: 64px; background: rgba(254,174,52,.8); color: var(--ink); }
+#tEat { width: 58px; height: 58px; background: rgba(254,174,52,.8); color: var(--ink); }
 body.touch .mapbox { bottom: auto; top: 30%; }
 body.touch .keys { display: none; }
 @media (max-width: 700px) { .keys { grid-template-columns: 1fr; } }
@@ -168,10 +168,10 @@ body.mouse #game { cursor: none; }
 @media (orientation: portrait) and (max-width: 600px) { body.touch #rotate { display: grid; place-items: center; position: fixed; inset: auto 0 0 0; padding: .8em; background: rgba(24,20,37,.9); color: var(--gold); font: 700 15px "Pixelify Sans"; z-index: 5; } }
 body.touch #hud .slot { width: 2.9em; height: 2.9em; }
 /* phones: the skill bar as thumb-sized buttons above the action buttons */
-#tBar { position: absolute; right: 3%; bottom: calc(6% + 72px); display: flex; gap: 6px; pointer-events: auto; }
-#tBar button { width: 44px; height: 44px; padding: 0; border: 0; background: rgba(24,20,37,.7); box-shadow: inset 0 0 0 2px var(--edge); display: grid; place-items: center; }
+#tBar { position: absolute; right: 3%; bottom: calc(6% + 68px); display: flex; gap: 10px; pointer-events: auto; }
+#tBar button { width: 64px; height: 64px; padding: 0; border: 0; background: rgba(24,20,37,.7); box-shadow: inset 0 0 0 2px var(--edge); display: grid; place-items: center; }
 #tBar button.sel { box-shadow: inset 0 0 0 3px var(--gold); }
-#tBar img { width: 26px; height: 26px; image-rendering: pixelated; }
+#tBar img { width: 38px; height: 38px; image-rendering: pixelated; }
 body.touch #hud0 .skills, body.touch #hud0 .tip { display: none; }
 #tBar button { position: relative; overflow: hidden; }
 #tBar .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(24,20,37,.7); pointer-events: none; }

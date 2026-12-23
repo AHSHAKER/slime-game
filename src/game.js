@@ -120,7 +120,7 @@ export class Game {
   // The action bar: the few skills you picked in the skill book (all of them until it fills up).
   barOf(p) {
     if (!Array.isArray(p.bar)) p.bar = p.skills.slice(0, BAR_SIZE);
-    if (p.bar.some(k => !p.skills.includes(k))) p.bar = p.bar.filter(k => p.skills.includes(k));
+    if (p.bar.length > BAR_SIZE || p.bar.some(k => !p.skills.includes(k))) p.bar = p.bar.filter(k => p.skills.includes(k)).slice(0, BAR_SIZE);
     return p.bar;
   }
   equip(p, k, at) { // put a skill on the bar, at a slot or the first free one
@@ -376,7 +376,10 @@ export class Game {
 
     if (p.spin > 0) { p.spin -= dt; p.sq = Math.sin(p.spin * 60) * 0.22; }
     // attack with the selected skill
-    if (inp.attack) this.useSkill(p, this.barOf(p)[p.sel]);
+    // each bar slot casts its own skill at once; Space or a click repeats the last one
+    const bar1 = this.barOf(p);
+    if (inp.cast >= 0 && inp.cast < bar1.length) { if (p.sel !== inp.cast && !(p.cd[bar1[inp.cast]] > 0)) { p.sel = inp.cast; this.events.push({ type: 'hud' }); } this.useSkill(p, bar1[inp.cast]); }
+    else if (inp.attack) this.useSkill(p, bar1[p.sel]);
 
     // touching orbs, shrine healing
     if (Math.hypot(p.x - this.shrine.x, p.y - this.shrine.y) < 34 && p.hp < p.maxHp) {
