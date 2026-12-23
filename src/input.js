@@ -21,6 +21,7 @@ const MAPS = [
 export const touch = { active: false, x: 0, y: 0, attack: false, eat: false, next: false };
 // Mouse on desktop: aim at the cursor, left click uses the picked skill, right click eats, the wheel swaps skills.
 export const mouse = { active: false, x: 0, y: 0, left: false, right: false, wheel: 0 };
+export const mouseAiming = () => mouse.active && performance.now() - (mouse.last || 0) < 3000;
 export function setupMouse(stage, viewW, viewH) {
   const canvas = stage.querySelector('#game');
   const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) / r.width * viewW; mouse.y = (e.clientY - r.top) / r.height * viewH; };
@@ -28,14 +29,14 @@ export function setupMouse(stage, viewW, viewH) {
   let lx = null, ly = null;
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse') return; place(e);
-    if (lx !== null && Math.hypot(e.clientX - lx, e.clientY - ly) > 3) { mouse.aiming = true; if (!mouse.active) { mouse.active = true; document.body.classList.add('mouse'); } }
+    if (lx !== null && Math.hypot(e.clientX - lx, e.clientY - ly) > 3) { mouse.last = performance.now(); mouse.active = true; }
     lx = e.clientX; ly = e.clientY;
   });
-  addEventListener('keydown', e => { if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) mouse.aiming = false; });
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; place(e); mouse.active = true; document.body.classList.add('mouse'); mouse.aiming = true; if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; e.preventDefault(); });
+  // keyboard-only players: a resting mouse stops aiming 3 seconds after it last moved
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; place(e); mouse.active = true; mouse.last = performance.now(); if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; e.preventDefault(); });
   stage.addEventListener('contextmenu', e => { if (e.target === canvas) e.preventDefault(); });
   canvas.addEventListener('wheel', e => { mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
-  addEventListener('touchstart', () => { mouse.active = false; document.body.classList.remove('mouse'); }, { passive: true, capture: true });
+  addEventListener('touchstart', () => { mouse.active = false; }, { passive: true, capture: true });
 }
 
 const prevPad = [{}, {}];
@@ -64,12 +65,12 @@ export function readPlayer(i) {
     st.attack ||= pad.attack; st.eat ||= pad.eat; st.next ||= pad.next;
   }
   if (i === 0 && mouse.active) {
-    if (mouse.aiming) st.aim = { x: mouse.x, y: mouse.y };
+    if (mouseAiming()) st.aim = { x: mouse.x, y: mouse.y };
     st.attack ||= mouse.left; st.eat ||= mouse.right;
     if (mouse.wheel > 0) st.next = true; else if (mouse.wheel < 0) st.prev = true;
     mouse.left = mouse.right = false; mouse.wheel = 0;
   }
-  if (pad && (pad.x || pad.y || pad.any) && mouse.active) { mouse.active = false; document.body.classList.remove('mouse'); }
+  if (pad && (pad.x || pad.y || pad.any) && mouse.active) mouse.active = false;
   if (i === 0 && touch.active) {
     if (touch.x || touch.y) { st.x = touch.x; st.y = touch.y; }
     st.attack ||= touch.attack; st.eat ||= touch.eat; st.next ||= touch.next;

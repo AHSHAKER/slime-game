@@ -414,7 +414,8 @@ export class Game {
     }
     else if (k === 'frost') {
       const n = this.is(p, 'wisp') ? 10 : 5, a0 = Math.atan2(f.y, f.x);
-      for (let i = 0; i < n; i++) { const a = a0 + (i / (n - 1) - 0.5) * 0.9; this.shots.push({ x: p.x + f.x * 6, y: p.y - 5, vx: Math.cos(a) * 180, vy: Math.sin(a) * 180, l: 0.45, dmg: 2 * m, from: 'p', owner: p, img: 'shardIce', hit: new Set(), stun: 0.8, src: 'frost' }); }
+      const cast = { boss: 0, cap: 3 }; // a big boss can only catch three shards of one breath
+      for (let i = 0; i < n; i++) { const a = a0 + (i / (n - 1) - 0.5) * 0.9; this.shots.push({ cast, x: p.x + f.x * 6, y: p.y - 5, vx: Math.cos(a) * 180, vy: Math.sin(a) * 180, l: 0.45, dmg: 2 * m, from: 'p', owner: p, img: 'shardIce', hit: new Set(), stun: 0.8, src: 'frost' }); }
       sfx.shards();
     }
     else if (k === 'fireball') {
@@ -456,7 +457,7 @@ export class Game {
     }
     else if (k === 'tail') {
       const r = 22 + p.stage * 2 + (this.is(p, 'lizard') ? 10 : 0);
-      p.spin = 0.35; sfx.charge();
+      p.spin = 0.35; p.inv = Math.max(p.inv, 0.45); sfx.charge(); // the spin dodges for a moment
       this.rings.push({ x: p.x, y: p.y - 3, r: 6, max: r, speed: 200, col: '#d9a441', dmg: 0, hit: new Set(), from: 'x' });
       for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < r + e.r) { const a = Math.atan2(e.y - p.y, e.x - p.x); this.damage(e, 4.5 * m, Math.cos(a) * 190, Math.sin(a) * 190, p, 0.9, 'tail'); if (!isBoss(e)) e.state = e.state === 'charge' || e.state === 'dash' || e.state === 'lunge' ? 'idle' : e.state; else if (e.state === 'charge') { e.state = 'tired'; e.t = -0.4; } }
       this.burst(p.x, p.y - 3, 12, ['#d9a441', C.d2, C.wh], 1.4);
@@ -659,6 +660,9 @@ export class Game {
     if (!isBoss(e) && e.stun > 0) bonus *= HELD_BONUS;
     if (e.poison > 0) bonus *= POISON_BONUS;
     if (e.exposed > 0) bonus *= 1.3; // dazed by a screech, bosses too
+    // marks and burns also land when the hit came from another player's page
+    if (src === 'wings') e.exposed = 4;
+    if ((src === 'fireball' || src === 'inferno') && !(e.burn > 0)) { e.burn = src === 'inferno' ? 3 : 2; e.burner = by; }
     n *= bonus;
     const armor = ENEMIES[e.type].armor;
     if (armor && !(e.stun > 0 || e.daze > 0) && src !== 'horn') n *= 1 - armor; // hard shells: stun them or gore them
@@ -1166,7 +1170,7 @@ export class Game {
       if (this.solid(s.x, s.y + 4, true) && s.img !== 'shard') { if (s.boom) { this.explode(s); s.l = 0; continue; } s.l = 0; this.burst(s.x, s.y, 5, s.img === 'water' || s.img === 'spit' ? [C.w2, C.wh] : [C.lil], 1); continue; }
       if (s.from === 'p') {
         for (const e of this.enemies) if (this.alive(e) && !s.hit.has(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < e.r + 4) {
-          if (s.cast && isBoss(e)) { if (s.cast.boss >= 4) { s.l = 0; break; } s.cast.boss++; }
+          if (s.cast && isBoss(e)) { if (s.cast.boss >= (s.cast.cap || 4)) { s.l = 0; break; } s.cast.boss++; }
           s.hit.add(e); this.damage(e, s.dmg, s.vx * 0.4, s.vy * 0.4, s.owner, s.stun, s.src);
           if (s.boom) { s.l = 0; this.explode(s); break; }
           if (!s.pierce) { s.l = 0; this.splash(s.x, s.y + 4, true); break; }

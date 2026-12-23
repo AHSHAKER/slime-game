@@ -6,7 +6,7 @@ import { buildEnemyArt } from './creatureart.js';
 import { Game, VIEW_W, VIEW_H } from './game.js';
 import { Renderer } from './render.js';
 import { Hud } from './hud.js';
-import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse } from './input.js';
+import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
 import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
 import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
@@ -57,6 +57,7 @@ function restore(p) {
   if (Array.isArray(s.bar)) p.bar = s.bar.filter(k => p.skills.includes(k)).slice(0, 6);
   if (!p.bar || !p.bar.length) p.bar = null;
   p.xp = s.xp && typeof s.xp === 'object' ? s.xp : {};
+  p.eatenHere = s.eatenHere && typeof s.eatenHere === 'object' && (s.zone | 0) === zone ? s.eatenHere : {};
   p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(14, s.bonusHp | 0);
   p.cores = Array.isArray(s.cores) ? s.cores.filter(c => CORES[c]) : []; p.coreOn = Array.isArray(s.coreOn) ? s.coreOn.filter(c => p.cores.includes(c)).slice(0, 2) : [];
   p.maxHp = game.hpMax(p); p.hp = p.maxHp;
@@ -66,7 +67,7 @@ function restore(p) {
 let wiped = false;
 function save() {
   const p = game.localPlayers[0]; if (!p || wiped) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, chests: [...(game.chests || [])], cleared: game.cleared || 0, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, eatenHere: p.eatenHere || {}, chests: [...(game.chests || [])], cleared: game.cleared || 0, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
 // ---------- starting ----------
@@ -130,6 +131,7 @@ $('#hud').addEventListener('pointerdown', e => {
   game.events.push({ type: 'hud' }); e.preventDefault();
 });
 $('#tBook').addEventListener('touchstart', e => { openBook(); e.preventDefault(); }, { passive: false });
+$('#tBar').addEventListener('touchstart', e => { const el = e.target.closest('[data-i]'), p = game.localPlayers[0]; if (!el || !p) return; p.sel = +el.dataset.i; game.events.push({ type: 'hud' }); e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => { if (e.code === 'Tab' && state !== 'title') e.preventDefault(); });
 
 openTransport().then(t => {
@@ -173,7 +175,8 @@ function loop(now) {
   } else if (state === 'pause') {
     if (wasPressed('Escape') || wasPressed('KeyP')) { state = 'play'; $('#pause').hidden = true; }
   }
-  ren.cursor = state === 'play' && mouse.active && mouse.aiming ? mouse : null;
+  const aiming = state === 'play' && mouseAiming();
+  ren.cursor = aiming ? mouse : null; document.body.classList.toggle('mouse', aiming);
   ren.draw();
   endFrame();
 }

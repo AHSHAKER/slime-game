@@ -115,5 +115,5 @@ export const CORE_ORDER = ['stone', 'frost', 'ember', 'bog'];
 export const CORE_OF = Object.fromEntries(Object.entries(CORES).map(([k, c]) => [c.boss, k]));
 export const CORE_SLOTS = 2;
 export const STAGE_HP = { 1: 8, 2: 12, 3: 16 }; // in half hearts
-export const EVOLVE_AT = 320; // essence needed for stage 2 (about 2 to 3 minutes of eating)
+export const EVOLVE_AT = 320; // essence needed for stage 2 (a test bot needs about 90 s; people take 2 to 4 minutes)
 export const DAZE_AT = 0.35; // enemies can be eaten at or below this share of their health
