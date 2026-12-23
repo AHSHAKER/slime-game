@@ -4,6 +4,7 @@
 import { generateWorld } from '../src/worldgen.js';
 import { Game } from '../src/game.js';
 import { T } from '../src/core.js';
+import { EVOLVE_AT } from '../src/skills.js';
 
 globalThis.setTimeout = (f) => f(); // win message fires at once
 let fails = 0;
@@ -27,14 +28,14 @@ const e = g.makeEnemy('bat', p.x + 8, p.y); e.maxHp = e.hp; e.hp = 1; e.daze = 5
 g.tryEat(p); for (let i = 0; i < 60; i++) g.update(dt, [{}, {}]);
 ok(p.skills.includes('wings'), 'eating a bat should give Bat Wings');
 // 3. evolving opens the gate
-p.essence = 239; g.addEssence(p, 5); for (let i = 0; i < 60 * 4; i++) g.update(dt, [{}, {}]);
+p.essence = EVOLVE_AT - 1; g.addEssence(p, 5); for (let i = 0; i < 60 * 4; i++) g.update(dt, [{}, {}]);
 ok(p.stage === 2, 'should evolve to stage 2');
 ok(g.gate.open, 'gate should open after evolving');
 // 3b. evolution branch follows what you ate most; every skill can be used
 {
   const g2 = new Game(generateWorld(1337)), q = g2.players[0];
   for (const t of ['boar', 'boar', 'bat', 'spider']) { const e = g2.makeEnemy(t, q.x + 8, q.y); e.maxHp = e.hp; e.hp = 1; e.daze = 5; g2.enemies.push(e); g2.tryEat(q); for (let i = 0; i < 60; i++) g2.update(dt, [{}]); }
-  q.essence = 239; g2.addEssence(q, 5); for (let i = 0; i < 60 * 3; i++) g2.update(dt, [{}]);
+  q.essence = EVOLVE_AT - 1; g2.addEssence(q, 5); for (let i = 0; i < 60 * 3; i++) g2.update(dt, [{}]);
   ok(q.branch === 'boar' && q.stage === 2, `eating mostly boars makes a horned slime (got ${q.branch})`);
   ok(q.maxHp === 14, 'the horned slime gets an extra heart');
   for (const k of ['bounce', 'spore', 'horn', 'wings', 'water', 'web', 'tail', 'crystal']) { if (!q.skills.includes(k)) q.skills.push(k); q.cd[k] = 0; g2.useSkill(q, k); for (let i = 0; i < 40; i++) g2.update(dt, [{}]); }
@@ -181,6 +182,12 @@ ok(!g.portal || g.zone === 4, 'no portal after the last zone');
   ok(g.equip(q, 'tail', 2) && g.barOf(q)[2] === 'tail' && g.barOf(q).length === 6, 'equipping into a slot swaps the old skill out');
   g.unequip(q, 'tail'); ok(!g.barOf(q).includes('tail') && g.barOf(q).length === 5, 'a skill can be taken off the bar');
   q.sel = 4; q.cd = {}; g.update(dt, [{}, { slot: 1 }]); ok(q.sel === 1, 'number keys pick bar slots');
+}
+{ // a boss core reshapes an evolved slime toward what it ate most in that zone
+  const h = new Game(generateWorld(77)); const q = h.players[0]; q.stage = 2; q.branch = 'mushroom';
+  for (let i = 0; i < 5; i++) h.gain(q, { type: 'boar' });
+  h.winZone(q); ok(q.branch === 'boar', `eating five boars before the golem reshapes into a Horned slime (got ${q.branch})`);
+  h.chests.add(1); const h2 = new Game(generateWorld(77)); h2.chests = new Set([1]); h2.setupWorld(generateWorld(77, 1)); ok(h2.world.objects.find(o => o.kind === 'chest').opened, 'an opened chest stays open for that zone');
 }
 console.log(fails ? `${fails} failures` : 'all play checks pass');
 process.exit(fails ? 1 : 0);

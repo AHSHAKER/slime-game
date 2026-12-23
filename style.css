@@ -164,3 +164,6 @@ body.touch .mapbox { transform: scale(.7); transform-origin: top right; }
 .bk-info .role { background: #3a4466; color: var(--teal); padding: 0 .35em; margin-right: .4em; }
 .bk-info .combo { color: var(--gold); font-size: .82em; margin: .2em 0; }
 body.mouse #game { cursor: none; }
+#rotate { display: none; }
+@media (orientation: portrait) and (max-width: 600px) { body.touch #rotate { display: grid; place-items: center; position: fixed; inset: auto 0 0 0; padding: .8em; background: rgba(24,20,37,.9); color: var(--gold); font: 700 15px "Pixelify Sans"; z-index: 5; } }
+body.touch #hud .slot { width: 2.9em; height: 2.9em; }

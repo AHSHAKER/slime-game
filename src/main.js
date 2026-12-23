@@ -45,12 +45,18 @@ function myName() { const n = $('#nick').value.trim().slice(0, 14) || 'Mochi'; s
 function restore(p) {
   const s = store.get(progressKey);
   if (!s || !Array.isArray(s.skills)) return 1;
-  const zone = Math.min(LAST_ZONE, Math.max(1, s.zone | 0));
-  p.stage = Math.min(zone > 1 ? 3 : 2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
+  const cleared = Math.min(LAST_ZONE, Math.max(0, s.cleared | 0));
+  // a cleared zone's boss stays beaten: carry on in the next zone
+  const zone = Math.min(LAST_ZONE, Math.max(1, s.zone | 0, cleared < LAST_ZONE ? cleared + 1 : cleared));
+  game.cleared = cleared;
+  game.chests = new Set(Array.isArray(s.chests) ? s.chests.filter(z => z >= 1 && z <= LAST_ZONE) : []);
+  if (game.chests.has(game.zone)) for (const o of game.world.objects) if (o.kind === 'chest') o.opened = true;
+  p.stage = Math.min(zone > 1 || cleared >= 1 ? 3 : 2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
   for (const k of p.skills) p.lv[k] = Math.min(5, Math.max(1, p.lv[k] | 0));
   p.eaten = s.eaten && typeof s.eaten === 'object' ? s.eaten : {}; p.branch = typeof s.branch === 'string' ? s.branch : null;
   if (Array.isArray(s.bar)) p.bar = s.bar.filter(k => p.skills.includes(k)).slice(0, 6);
   if (!p.bar || !p.bar.length) p.bar = null;
+  p.xp = s.xp && typeof s.xp === 'object' ? s.xp : {};
   p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(14, s.bonusHp | 0);
   p.cores = Array.isArray(s.cores) ? s.cores.filter(c => CORES[c]) : []; p.coreOn = Array.isArray(s.coreOn) ? s.coreOn.filter(c => p.cores.includes(c)).slice(0, 2) : [];
   p.maxHp = game.hpMax(p); p.hp = p.maxHp;
@@ -60,7 +66,7 @@ function restore(p) {
 let wiped = false;
 function save() {
   const p = game.localPlayers[0]; if (!p || wiped) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, chests: [...(game.chests || [])], cleared: game.cleared || 0, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
 // ---------- starting ----------
@@ -167,7 +173,7 @@ function loop(now) {
   } else if (state === 'pause') {
     if (wasPressed('Escape') || wasPressed('KeyP')) { state = 'play'; $('#pause').hidden = true; }
   }
-  ren.cursor = state === 'play' && mouse.active ? mouse : null;
+  ren.cursor = state === 'play' && mouse.active && mouse.aiming ? mouse : null;
   ren.draw();
   endFrame();
 }
