@@ -65,9 +65,6 @@ kbd { font: 600 .85em "Pixelify Sans"; color: var(--text); background: #262b44; 
 body.touch #touchui { display: block; position: absolute; inset: 0; pointer-events: none; }
 #stick { position: absolute; left: 3%; bottom: 6%; width: 17%; aspect-ratio: 1; max-width: 120px; border-radius: 50%; background: rgba(24,20,37,.45); box-shadow: inset 0 0 0 3px rgba(139,155,180,.5); pointer-events: auto; display: grid; place-items: center; }
 #stick i { width: 42%; aspect-ratio: 1; border-radius: 50%; background: rgba(192,203,220,.75); box-shadow: 0 0 0 3px var(--ink); }
-.tbtns { position: absolute; right: 3%; bottom: 6%; display: flex; gap: 8px; align-items: end; pointer-events: auto; }
-.tbtns button { font: 700 12px "Pixelify Sans"; color: var(--text); background: rgba(24,20,37,.6); border: 0; width: 52px; height: 52px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--edge); }
-#tEat { width: 58px; height: 58px; background: rgba(254,174,52,.8); color: var(--ink); }
 body.touch .mapbox { bottom: auto; top: 30%; }
 body.touch .keys { display: none; }
 @media (max-width: 700px) { .keys { grid-template-columns: 1fr; } }
@@ -153,7 +150,6 @@ body.touch .mapbox { transform: scale(.7); transform-origin: top right; }
 .bk-info .pips span { font-size: .72em; color: var(--mute); margin-left: .5em; }
 .bk-info .note { color: var(--gold); font-size: .8em; min-height: 1em; }
 @container (max-width: 760px) { .bk-cols { grid-template-columns: 10.5em 1fr; gap: .8em; } .bk-char { padding: .5em; } .bk-char canvas { width: 4.5em; height: 4.5em; } .bk-char dl { font-size: .78em; } .bk-info { min-height: 0; padding: .5em .7em; } .card.book { padding: .7em 1em; } .bk-head .small { display: none; } }
-#tBook { width: 40px; height: 40px; font-size: 10px; }
 .bk-info .btn { color: var(--ink); text-shadow: none; }
 #bookPerk h3 { font-size: .95em; margin: .2em 0 .3em; color: var(--mute); font-weight: 400; }
 #bookPerk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35em; }
@@ -168,14 +164,7 @@ body.mouse #game { cursor: none; }
 @media (orientation: portrait) and (max-width: 600px) { body.touch #rotate { display: grid; place-items: center; position: fixed; inset: auto 0 0 0; padding: .8em; background: rgba(24,20,37,.9); color: var(--gold); font: 700 15px "Pixelify Sans"; z-index: 5; } }
 body.touch #hud .slot { width: 2.9em; height: 2.9em; }
 /* phones: the skill bar as thumb-sized buttons above the action buttons */
-#tBar { position: absolute; right: 3%; bottom: calc(6% + 68px); display: flex; gap: 10px; pointer-events: auto; }
-#tBar button { width: 64px; height: 64px; padding: 0; border: 0; background: rgba(24,20,37,.7); box-shadow: inset 0 0 0 2px var(--edge); display: grid; place-items: center; }
-#tBar button.sel { box-shadow: inset 0 0 0 3px var(--gold); }
-#tBar img { width: 38px; height: 38px; image-rendering: pixelated; }
 body.touch #hud0 .skills, body.touch #hud0 .tip { display: none; }
-#tBar button { position: relative; overflow: hidden; }
-#tBar .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(24,20,37,.7); pointer-events: none; }
-#tBar em { position: absolute; right: 3px; bottom: 1px; font: 700 11px "Pixelify Sans"; color: var(--gold); font-style: normal; z-index: 1; }
 .bk-grid .slot.fq { font: 700 12px 'Pixelify Sans', monospace; color: var(--mute); display: grid; place-items: center; }
 .bk-grid .slot.dim img { opacity: .45; }
 .bk-grid .slot.ready { box-shadow: 0 0 0 2px var(--gold, #feae34); animation: fuseglow 1.2s ease-in-out infinite alternate; }
@@ -192,3 +181,44 @@ body.touch #hud0 .skills, body.touch #hud0 .tip { display: none; }
 .quest { left: 50%; top: 2.4%; transform: translateX(-50%); font-size: .78em; color: var(--text); padding: .3em .8em; max-width: 44%; text-align: center; }
 .quest i { font-style: normal; color: var(--gold); font-weight: 700; margin-right: .3em; }
 body.touch .quest { font-size: .95em; max-width: 40%; }
+.bk-tabs { display: flex; gap: .3em; }
+.bk-tabs button { font: 700 .95em "Pixelify Sans"; color: var(--mute); background: #262b44; border: 0; padding: .25em .8em; cursor: pointer; box-shadow: inset 0 0 0 .12em var(--edge); }
+.bk-tabs button.on { color: var(--ink); background: var(--gold); }
+.bk-dex h2 { font-size: .95em; margin: .2em 0 .5em; color: var(--mute); font-weight: 400; }
+.bk-grid.dex .slot img { width: 80%; height: 80%; object-fit: contain; image-rendering: pixelated; }
+.slot.unknown img, .bk-info img.unknown { filter: brightness(0) opacity(.55); }
+.bk-dex { grid-column: 2; }
+.bk-info .dmg b { color: var(--gold); }
+.story-card { max-width: 30em; text-align: center; }
+.story-card p { color: var(--text); margin: .6em auto; line-height: 1.45; }
+.story-card .btn { margin-top: .6em; }
+
+/* Phone combat pad, like a mobile action RPG: stick bottom left, Eat as the big thumb button
+   bottom right with the three skills on an arc around it; everything see-through, nothing mid-screen. */
+.tpad { position: absolute; right: 2.5cqw; bottom: 2.5cqw; width: 24cqw; height: 24cqw; pointer-events: none; }
+.tpad button { position: absolute; border: 0; padding: 0; border-radius: 50%; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+#tEat { right: 0; bottom: 0; width: 10.5cqw; height: 10.5cqw; font: 700 2.4cqw "Pixelify Sans"; color: var(--ink);
+  background: radial-gradient(circle at 50% 35%, rgba(254,231,97,.92), rgba(254,174,52,.85) 60%, rgba(247,118,34,.85));
+  box-shadow: inset 0 -.5cqw 0 rgba(158,40,53,.45), 0 0 0 .45cqw rgba(24,20,37,.75); }
+#tEat:active { transform: scale(.94); }
+#tBar button { width: 8cqw; height: 8cqw; display: grid; place-items: center; overflow: hidden;
+  background: rgba(24,20,37,.55); box-shadow: inset 0 0 0 .35cqw rgba(139,155,180,.55), 0 0 0 .3cqw rgba(24,20,37,.6); }
+/* three slots on an arc around Eat: left, up-left, up */
+#tBar .s0 { right: 15.75cqw; bottom: 1.25cqw; }
+#tBar .s1 { right: 11.5cqw; bottom: 11.5cqw; }
+#tBar .s2 { right: 1.25cqw; bottom: 15.75cqw; }
+#tBar img { width: 60%; height: 60%; image-rendering: pixelated; position: relative; z-index: 1; filter: drop-shadow(0 .2cqw 0 rgba(24,20,37,.7)); }
+#tBar button::before { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: 2; pointer-events: none;
+  background: conic-gradient(rgba(24,20,37,.72) calc(var(--cd, 0) * 360deg), transparent 0); }
+#tBar button.ready { box-shadow: inset 0 0 0 .35cqw rgba(44,232,245,.8), 0 0 0 .3cqw rgba(24,20,37,.6); }
+#tBar button:active { transform: scale(.92); }
+#tBar .pips { position: absolute; left: 0; right: 0; bottom: 9%; display: flex; justify-content: center; gap: .35cqw; z-index: 3; }
+#tBar .pips b { width: .8cqw; height: .8cqw; background: var(--gold); box-shadow: 0 0 0 .2cqw rgba(24,20,37,.85); }
+/* the book sits by the minimap, top right */
+#tBook { position: absolute; right: 2.5cqw; top: 2.5cqw; width: 6.5cqw; height: 6.5cqw; border: 0; border-radius: 1.2cqw; pointer-events: auto;
+  background: rgba(24,20,37,.6) center / 62% no-repeat; background-image: var(--book-icon); image-rendering: pixelated; box-shadow: inset 0 0 0 .3cqw rgba(139,155,180,.55); }
+body.touch .mapbox { top: calc(2.5cqw + 8cqw); }
+body.touch #stick { width: 19cqw; max-width: none; left: 3cqw; bottom: 3cqw; background: rgba(24,20,37,.35); }
+/* zone banner: smaller and higher on phones so it never covers the fight */
+body.touch #banner { top: 9%; font-size: .8em; }
+body.touch .quest { top: 2.5cqw; max-width: 46%; }
