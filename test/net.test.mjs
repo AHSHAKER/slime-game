@@ -91,6 +91,18 @@ ok(other.enemies.length > 0, 'the other client now draws the new host\'s enemies
 const host = hosts[0];
 host.loadZone(2); step(1);
 ok(other.zone === 2 && other.world.theme === 'frost', 'when the host goes to Frostfen, the client follows');
+for (const z of [3, 4]) {
+  host.loadZone(z); step(1);
+  ok(other.zone === z && other.world.theme === ['', '', '', 'ember', 'bog'][z], `the client follows the host to zone ${z}`);
+  const types = new Set(other.enemies.map(e => e.type)), want = z === 3 ? ['imp', 'beetle'] : ['ghost', 'treant'];
+  ok(want.some(t => types.has(t)) && [...types].every(Boolean), `the client draws zone ${z} creatures (${[...types]})`);
+  // wake the boss and let it attack a few times; the client should see its states and shots
+  const hp = host.localPlayers[0], boss = host.boss; hp.x = boss.x; hp.y = 8 * T; const seen = new Set();
+  for (let i = 0; i < 60 * 12; i++) { hp.hp = hp.maxHp; hp.down = false; for (const g of games) if (g.net && !g.left) { g.update(1 / 60, [{}]); g.events.length = 0; } const ob = other.enemies.find(e => e.type === boss.type); if (ob) seen.add(ob.state); }
+  ok(seen.size >= 3, `the client sees the ${boss.type} change states (${[...seen]})`);
+  const op = other.localPlayers[0]; for (const k of z === 3 ? ['fireball', 'shell', 'inferno'] : ['phase', 'roots', 'hex']) { op.skills.push(k); op.cd[k] = 0; op.down = false; other.useSkill(op, k); step(0.5); }
+  ok(Number.isFinite(op.x), `zone ${z} skills cast online without errors`);
+}
 ok(maxSize <= 4096, `presence stays under the 4 KiB limit (largest ${maxSize} bytes)`);
 console.log(fails ? `${fails} failures` : 'all online checks pass');
 process.exit(fails ? 1 : 0);

@@ -45,11 +45,13 @@ export class Hud {
       if (sig !== P.sig) {
         P.sig = sig;
         let html = '';
+        const page = Math.floor(pl.sel / 8) * 8, pages = Math.ceil(pl.skills.length / 8);
         for (let k = 0; k < 8; k++) {
-          const id = pl.skills[k];
-          html += id ? `<div class="slot${k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k] || ''}</kbd><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></div>`
+          const id = pl.skills[page + k];
+          html += id ? `<div class="slot${page + k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k] || ''}</kbd><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></div>`
             : `<div class="slot empty"><img alt="" src="${this.icons.lock}"></div>`;
         }
+        if (pages > 1) html += `<div class="page" title="Press 9 (or swap skill) for the other skills"><kbd>${i === 0 ? '9' : ''}</kbd>${page / 8 + 1}/${pages}</div>`;
         P.skills.innerHTML = html;
         const cur = pl.skills[pl.sel];
         P.tip.textContent = cur ? `${SKILLS[cur].name}: ${SKILLS[cur].desc}` : '';

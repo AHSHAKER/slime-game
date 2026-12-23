@@ -259,7 +259,9 @@ export class Game {
 
     // skill selection
     if (inp.next) { p.sel = (p.sel + 1) % p.skills.length; this.events.push({ type: 'hud' }); }
-    if (inp.slot >= 0 && inp.slot < p.skills.length) { p.sel = inp.slot; this.events.push({ type: 'hud' }); }
+    // keys 1-8 pick a skill on the shown page of eight; 9 flips to the next page
+    if (inp.slot === 8 && p.skills.length > 8) { p.sel = (Math.floor(p.sel / 8) + 1) * 8 % (Math.ceil(p.skills.length / 8) * 8); p.sel = Math.min(p.sel, p.skills.length - 1); this.events.push({ type: 'hud' }); }
+    else if (inp.slot >= 0 && inp.slot < 8) { const k = Math.floor(p.sel / 8) * 8 + inp.slot; if (k < p.skills.length) { p.sel = k; this.events.push({ type: 'hud' }); } }
 
     // eating
     if (p.eating) { this.updateEating(p, dt); return; }

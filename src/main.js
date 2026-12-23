@@ -105,6 +105,14 @@ $('#restartBtn').addEventListener('click', () => { // ask once, then wipe this s
   wiped = true; location.reload();
 });
 $('#keepBtn').addEventListener('click', () => { $('#win').hidden = true; });
+// tap or click a skill in your panel to pick it (handy on phones); the page box shows the next eight
+$('#hud').addEventListener('pointerdown', e => {
+  const p = game.localPlayers[0], el = e.target.closest('#hud0 .slot[data-k], #hud0 .page');
+  if (!p || !el) return;
+  if (el.classList.contains('page')) p.sel = Math.min(p.skills.length - 1, (Math.floor(p.sel / 8) + 1) * 8 % (Math.ceil(p.skills.length / 8) * 8));
+  else p.sel = Math.max(0, p.skills.indexOf(el.dataset.k));
+  game.events.push({ type: 'hud' }); e.preventDefault();
+});
 
 openTransport().then(t => {
   transport = t;
