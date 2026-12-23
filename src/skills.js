@@ -1,23 +1,23 @@
 // Skill and enemy tables. Balance numbers live here so they are easy to tune.
 
 export const SKILLS = {
-  bounce: { name: 'Bounce', cd: 0.5, desc: 'Hop forward and slam down' },
-  spore: { name: 'Spore Puff', cd: 3.2, desc: 'A poison cloud around you' },
-  horn: { name: 'Horn Charge', cd: 2.2, desc: 'Charge and gore everything in the way' },
-  wings: { name: 'Bat Wings', cd: 5, desc: 'Fly over deep water. Screech stuns enemies' },
-  water: { name: 'Water Bullet', cd: 0.55, desc: 'Shoot a fast water bullet' },
-  web: { name: 'Web Shot', cd: 1.1, desc: 'Sticky web that roots an enemy in place' },
-  tail: { name: 'Tail Whip', cd: 1.2, desc: 'Spin and knock back everything around you' },
-  pounce: { name: 'Pounce', cd: 1.6, desc: 'Leap onto the nearest enemy and bite' },
-  frost: { name: 'Frost Breath', cd: 1.4, desc: 'A cone of ice shards that freezes enemies' },
-  fireball: { name: 'Fireball', cd: 1.3, desc: 'A fireball that bursts and sets enemies burning' },
-  shell: { name: 'Shell Guard', cd: 6, desc: 'A rock shell for 3 seconds: half damage, and spikes hurt attackers' },
-  phase: { name: 'Phase', cd: 2.2, desc: 'Blink forward through enemies, hurting them; nothing can hit you mid-blink' },
-  roots: { name: 'Roots', cd: 3, desc: 'Roots burst up in a line ahead and hold enemies in place' },
-  hex: { name: 'Hex', cd: 2.5, desc: 'Three cursed bolts that chase the nearest enemies' },
-  inferno: { name: 'Inferno', cd: 8, desc: 'Three rings of fire burst out around you' },
-  blizzard: { name: 'Blizzard', cd: 7, desc: 'A storm that follows you and hits everything near' },
-  crystal: { name: 'Crystal Shards', cd: 2.4, desc: 'Burst of crystal shards all around' }
+  bounce: { name: 'Bounce', cd: 0.6, role: 'Starter', desc: 'Hop forward and slam down. Hop over shockwaves' },
+  spore: { name: 'Spore Puff', cd: 3.2, role: 'Area', desc: 'A poison cloud around you. Poisoned enemies take 25% more damage' },
+  horn: { name: 'Horn Charge', cd: 2.2, role: 'Burst', desc: 'Charge and gore everything in the way. Breaks beetle shells' },
+  wings: { name: 'Bat Wings', cd: 3.5, role: 'Control', desc: 'Fly over deep water and lava. Screech stuns everything nearby' },
+  water: { name: 'Water Bullet', cd: 0.55, role: 'Ranged', desc: 'A fast water bullet. Puts out burning and hits hardest on fire creatures' },
+  web: { name: 'Web Shot', cd: 1.1, role: 'Control', desc: 'Sticky web that holds an enemy in place for 2 seconds' },
+  tail: { name: 'Tail Whip', cd: 1.6, role: 'Defense', desc: 'Spin and knock everything away, dizzy for a moment. Stops charges' },
+  pounce: { name: 'Pounce', cd: 1.6, role: 'Mobility', desc: 'Leap onto the nearest enemy and bite' },
+  frost: { name: 'Frost Breath', cd: 1.2, role: 'Control', desc: 'A cone of ice shards that freezes enemies. Hits fire creatures twice as hard' },
+  fireball: { name: 'Fireball', cd: 1.3, role: 'Area', desc: 'A fireball that bursts and sets enemies burning. Hits ice and plant creatures twice as hard' },
+  shell: { name: 'Shell Guard', cd: 6, role: 'Defense', desc: 'A rock shell for 3 seconds: half damage, and spikes hurt anything touching you' },
+  phase: { name: 'Phase', cd: 2.2, role: 'Mobility', desc: 'Blink through enemies, hurting and stunning them. Nothing can hit you mid-blink' },
+  roots: { name: 'Roots', cd: 2.6, role: 'Control', desc: 'Roots burst up in a line ahead and hold enemies in place' },
+  hex: { name: 'Hex', cd: 2.5, role: 'Ranged', desc: 'Three cursed bolts that chase the nearest enemies. Ghosts can\'t dodge them' },
+  inferno: { name: 'Inferno', cd: 8, role: 'Ultimate', desc: 'Three rings of fire burst out around you' },
+  blizzard: { name: 'Blizzard', cd: 7, role: 'Ultimate', desc: 'A storm that follows you and hits everything near' },
+  crystal: { name: 'Crystal Shards', cd: 2.4, role: 'Ultimate', desc: 'Burst of crystal shards all around' }
 };
 export const SKILL_ORDER = ['bounce', 'spore', 'horn', 'wings', 'water', 'web', 'tail', 'pounce', 'frost', 'fireball', 'shell', 'phase', 'roots', 'crystal', 'blizzard', 'inferno', 'hex'];
 
@@ -100,6 +100,10 @@ export function stageName(p) {
 }
 // How many skills fit on the action bar; the rest wait in the skill book.
 export const BAR_SIZE = 6;
+// Combos: enemies held still (web, roots, frost, screech, Phase) take extra damage.
+export const HELD_BONUS = 1.5, POISON_BONUS = 1.25;
+// Elements: some skills hit some creatures twice as hard.
+export const WEAK_TO = { imp: ['water', 'frost'], beetle: ['water', 'frost', 'horn'], drake: ['water', 'frost'], wolf: ['fireball', 'inferno'], wisp: ['fireball', 'inferno'], yeti: ['fireball', 'inferno'], treant: ['fireball', 'inferno'], witch: ['fireball', 'hex'], ghost: ['hex', 'wings'] };
 // Each boss leaves its core behind. Up to two can be worn; each gives a lasting bonus.
 export const CORES = {
   stone: { name: 'Stone core', boss: 'golem', desc: 'One extra heart' },

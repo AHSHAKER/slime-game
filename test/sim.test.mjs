@@ -104,7 +104,8 @@ ok(g.enemies.some(e => e.type === 'imp') && g.enemies.some(e => e.type === 'beet
 ok(g.boss && g.boss.type === 'drake', 'the drake waits in its nest');
 { // beetles shrug off half of a hit unless stunned
   const bt = g.enemies.find(e => e.type === 'beetle'), hp0 = bt.hp; g.damage(bt, 4, 0, 0, p); ok(Math.abs(hp0 - bt.hp - 2) < 0.01, 'beetle armour halves damage');
-  bt.stun = 1; const hp1 = bt.hp; g.damage(bt, 4, 0, 0, p); ok(Math.abs(hp1 - bt.hp - 4) < 0.01, 'a stunned beetle takes full damage');
+  bt.stun = 1; const hp1 = bt.hp; g.damage(bt, 4, 0, 0, p); ok(Math.abs(hp1 - bt.hp - 6) < 0.01, 'a stunned beetle loses its shell and takes the held-still bonus');
+  bt.stun = 0; const hp2 = bt.hp; g.damage(bt, 4, 0, 0, p, 0, 'water'); ok(Math.abs(hp2 - bt.hp - 4) < 0.01, 'water hits a magma beetle twice as hard, through half its shell');
 }
 { // lava burns a walker, not a flyer
   const q = g.players[1]; let lava = null;

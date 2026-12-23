@@ -1,11 +1,13 @@
 // The skill book: your slime's page (form, branch, hearts, power) and every stolen skill.
 // Pick up to six skills for the action bar; the rest wait here until you want them.
 
-import { SKILLS, SKILL_ORDER, BRANCHES, STAGE_HP, BAR_SIZE, stageName, ENEMIES, CORES, CORE_ORDER, CORE_SLOTS } from './skills.js';
+import { SKILLS, SKILL_ORDER, BRANCHES, STAGE_HP, BAR_SIZE, stageName, ENEMIES, CORES, CORE_ORDER, CORE_SLOTS, WEAK_TO } from './skills.js';
 import { drawSlime, PALETTES, EVOLVED } from './creatureart.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const STRONG = {}; for (const [t, ks] of Object.entries(WEAK_TO)) for (const k of ks) (STRONG[k] = STRONG[k] || []).push(ENEMIES[t].name);
+const HOLDS = new Set(['web', 'roots', 'frost', 'wings', 'phase', 'tail', 'blizzard']);
 const SOURCE = Object.fromEntries(Object.entries(ENEMIES).filter(([, d]) => d.skill).map(([t, d]) => [d.skill, d.name]));
 
 export class SkillBook {
@@ -86,8 +88,8 @@ export class SkillBook {
     const k = this.pick, S = SKILLS[k];
     if (S) {
       const lv = p.lv[k] || 1, on = bar.includes(k);
-      $('#bookInfo').innerHTML = `<div class="ttl"><img alt="" src="${I[k]}"><div><b>${S.name}</b><small>Level ${lv} of 5 · ${S.cd} s cooldown${SOURCE[k] ? ' · from the ' + SOURCE[k] : ''}</small></div></div>
-        <p>${S.desc}</p><div class="pips">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= lv ? 'on' : ''}"></i>`).join('')}<span>Eat more to level up</span></div>
+      $('#bookInfo').innerHTML = `<div class="ttl"><img alt="" src="${I[k]}"><div><b>${S.name}</b><small><span class="role">${S.role || 'Skill'}</span> Level ${lv} of 5 · ${S.cd} s cooldown${SOURCE[k] ? ' · from the ' + SOURCE[k] : ''}</small></div></div>
+        <p>${S.desc}.</p>${HOLDS.has(k) ? '<p class="combo">Combo: enemies it holds or dizzies take 50% more damage from your next hits.</p>' : ''}${k === 'spore' ? '<p class="combo">Combo: poisoned enemies take 25% more damage from everything.</p>' : ''}${STRONG[k] ? `<p class="combo">Strong against: ${STRONG[k].join(', ')}.</p>` : ''}<div class="pips">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= lv ? 'on' : ''}"></i>`).join('')}<span>Eat more to level up</span></div>
         <button class="btn small" data-act="equip">${on ? 'Take off the bar' : this.slot >= 0 ? `Put in slot ${this.slot + 1}` : 'Put on the bar'}</button><p class="note">${this.note || ''}</p>`;
     }
   }

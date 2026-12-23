@@ -94,7 +94,7 @@ body.touch .join { display: none; }
 .netnote b { color: var(--gold); }
 .how { max-width: 50em; text-align: left; }
 .how h1, .how h2 { text-align: center; }
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7em; padding: 0; margin: .6em 0 1em; list-style: none; counter-reset: s; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7em; padding: 0; margin: .6em 0 1em; list-style: none; counter-reset: s; }
 .steps li { background: #262b44; padding: .6em .7em; color: var(--mute); font-size: .85em; counter-increment: s; }
 .steps li b { display: block; color: var(--gold); font-size: 1.15em; margin-bottom: .2em; }
 .steps li b::before { content: counter(s) ". "; color: var(--teal); }
@@ -161,3 +161,5 @@ body.touch .mapbox { transform: scale(.7); transform-origin: top right; }
 #bookPerk li img { width: 1em; height: 1em; image-rendering: pixelated; float: left; margin: .15em .3em 0 0; }
 .bk-grid .cnote { align-self: center; font-size: .6em; color: var(--mute); margin-left: .4em; }
 .nm img.core { width: .95em; height: .95em; image-rendering: pixelated; vertical-align: -.1em; margin-left: .25em; }
+.bk-info .role { background: #3a4466; color: var(--teal); padding: 0 .35em; margin-right: .4em; }
+.bk-info .combo { color: var(--gold); font-size: .82em; margin: .2em 0; }
