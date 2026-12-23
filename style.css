@@ -249,3 +249,28 @@ body.touch .bk-head .small, body.touch #bookBar kbd { display: none; }
 body.touch #book .bk-grid .slot, body.touch #book .bk-bar .slot { width: max(2.45em, 40px); height: max(2.45em, 40px); }
 .bk-fs { font: 400 .95em "Jersey 10"; color: var(--text); background: #262b44; border: 0; padding: .25em .8em; min-height: 36px; align-self: center; box-shadow: inset 0 0 0 .12em var(--edge); cursor: pointer; }
 .fsTip { color: var(--gold); }
+/* menu, play together, settings */
+.hud-menu { position: absolute; right: 1.4%; top: 2.4%; width: 2.6em; height: 2.6em; display: grid; place-content: center; gap: .22em; pointer-events: auto; cursor: pointer; border: 0;
+  background: var(--panel); box-shadow: inset 0 0 0 .14em var(--edge), inset 0 0 0 .28em var(--ink); }
+.hud-menu i { display: block; width: 1.2em; height: .2em; background: var(--text); }
+body:not(.touch) #hud .join, body:not(.touch) #hud .party { top: calc(2.4% + 3.2em); }
+body.touch .hud-menu { right: calc(4cqw + max(44px, 6.5cqw)); top: 2.5cqw; width: max(44px, 6.5cqw); height: max(44px, 6.5cqw); font-size: 1em; }
+body.touch .quest { right: calc(5.5cqw + 2 * max(44px, 6.5cqw)); max-width: 28%; }
+.menu-list { display: grid; gap: .45em; justify-items: center; margin: .6em 0; }
+.menu-list .btn { min-width: 11em; }
+.together-card { max-width: 36em; }
+.tg-choices { display: grid; grid-template-columns: 1fr 1fr; gap: .8em; margin: .6em 0; }
+.tg-choices.off { opacity: .45; }
+.tg-box { background: #262b44; box-shadow: inset 0 0 0 .14em var(--edge); padding: .7em; }
+.tg-box h2 { margin-bottom: .2em; }
+.tg-box .row { justify-content: center; }
+.tg-steps { text-align: left; font-size: .85em; color: var(--mute); margin: .4em auto; max-width: 30em; padding-left: 1.3em; }
+.bigcode { display: flex; gap: .8em; align-items: center; justify-content: center; }
+.bigcode b { font: 400 3em/1 "Jersey 10"; color: var(--gold); letter-spacing: .15em; }
+.claude-row { display: flex; gap: .5em; justify-content: center; margin: .4em 0; }
+.settings-card .opt { display: flex; gap: .6em; align-items: center; justify-content: center; margin: .5em 0; font-size: 1.1em; cursor: pointer; }
+.settings-card input[type=checkbox] { width: 1.2em; height: 1.2em; accent-color: var(--gold); }
+.party .copy { pointer-events: auto; cursor: pointer; font: 400 .85em "Jersey 10"; color: var(--ink); background: var(--gold); border: 0; padding: .05em .5em; margin-left: .4em; }
+.party .warn { color: #f77622; } .party .ok { color: #63c74d; }
+.btn:disabled { filter: grayscale(1); opacity: .55; cursor: not-allowed; }
+.together-card, .settings-card { background: #181425; }

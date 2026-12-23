@@ -128,6 +128,7 @@ export class Hud {
 
   // Room code and everyone in the room, for online play.
   drawParty() {
+    if (!this.copyHook) { this.copyHook = true; $('#party').addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (!b) return; const c = b.dataset.copy; try { navigator.clipboard.writeText(c).then(() => this.toast(`Copied ${c}. Send it to your friends.`), () => this.toast(`Your room code is ${c}.`)); } catch { this.toast(`Your room code is ${c}.`); } }); }
     const G = this.game, net = G.net, el = $('#party');
     el.hidden = false; $('#join').hidden = true;
     const rows = G.players.map(p => {
@@ -135,8 +136,10 @@ export class Hud {
       const name = p.name.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
       return `<div class="dot"><em style="background:${SLOT_COLORS[p.slot] || '#fff'}"></em><span>${name}${p.remote ? '' : ' (you)'}${net.isHost && !p.remote ? ' · host' : ''}</span><s style="--hp:${p.down ? 0 : pct}%"></s></div>`;
     }).join('');
-    const status = net.status === 'full' ? 'Room is full (5 slimes)' : `${G.players.length} of 5 slimes`;
-    const html = `<div class="code"><span>Room</span><b>${net.code}</b></div><small>${status}</small>${rows}`;
+    const alone = G.players.length < 2, local = net.tr && net.tr.kind === 'tabs';
+    const status = net.status === 'full' ? 'Room is full (5 slimes)' : alone ? 'Waiting for friends...' : `${G.players.length} of 5 slimes`;
+    const how = local ? '<small class="warn">Only tabs of this browser can join here</small>' : '<small class="ok">Online room on claude.ai</small>';
+    const html = `<div class="code"><span>Room</span><b>${net.code}</b><button class="copy" data-copy="${net.code}">Copy</button></div><small>${status}</small>${how}${rows}`;
     if (html !== this.partyHtml) { this.partyHtml = html; el.innerHTML = html; }
   }
 

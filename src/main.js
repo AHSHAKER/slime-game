@@ -7,7 +7,7 @@ import { Game, VIEW_W, VIEW_H } from './game.js';
 import { Renderer } from './render.js';
 import { Hud } from './hud.js';
 import { letGo, touch, readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
-import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
+import { unlockAudio, toggleMute, isMuted, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
 import { BOSS_OF_ZONE, BAR_SIZE, STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
@@ -100,7 +100,8 @@ function restore(p) {
 let wiped = false;
 function save() {
   const p = game.localPlayers[0]; if (!p || wiped) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, eatenHere: p.eatenHere || {}, chests: [...(game.chests || [])], cleared: game.cleared || 0, eats: p.eats || 0, dex: p.dex || {}, played: Math.round(p.played || 0), zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
+  const old = store.get(progressKey) || {};
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, eatenHere: p.eatenHere || {}, chests: [...new Set([...(game.chests || []), ...(Array.isArray(old.chests) ? old.chests : [])])], cleared: Math.max(game.cleared || 0, old.cleared | 0), eats: p.eats || 0, dex: p.dex || {}, played: Math.round(p.played || 0), zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
 // ---------- starting ----------
@@ -120,22 +121,58 @@ function startSolo() {
 function closeStory() { if (state !== 'story') return; $('#story').hidden = true; state = 'play'; }
 $('#storyBtn').addEventListener('click', closeStory);
 async function startOnline(isHost) {
-  unlockAudio(); if (state !== 'title' || !transport) return;
-  let code = isHost ? makeCode() : $('#codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!isHost && code.length !== 4) { $('#netNote').textContent = 'Type the 4-letter room code first.'; $('#codeIn').focus(); return; }
-  $('#netNote').textContent = isHost ? 'Opening a room...' : `Joining room ${code}...`;
+  unlockAudio(); if (!transport || !transport.join) return;
+  const given = typeof isHost === 'string' ? isHost : null; if (given) isHost = false; // a code passed in after a reload
+  let code = isHost ? makeCode() : (given || $('#codeIn').value).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!isHost && code.length !== 4) { $('#tgNote').textContent = 'Type the 4-letter room code first.'; $('#codeIn').focus(); return; }
+  if (state !== 'title') { // already playing: save, then come back straight into the room
+    save(); try { sessionStorage.setItem('slime-go', JSON.stringify(isHost ? { host: 1 } : { code })); } catch { /* storage off */ }
+    location.reload(); return;
+  }
+  $('#tgNote').textContent = isHost ? 'Opening a room...' : `Joining room ${code}...`;
   const p = game.localPlayers[0]; p.name = myName();
   const net = new Net(game, transport, code, isHost, p.name);
-  try { await net.start(); } catch { $('#netNote').textContent = 'Could not open the room. Try again in a moment.'; return; }
-  progressKey = 'slime-progress-' + code;
+  try { await net.start(); } catch { $('#tgNote').textContent = 'Could not open the room. Try again in a moment.'; return; }
+  $('#together').hidden = true;
+  // your own slime comes with you into rooms and is saved back (older per-room saves are left alone)
   const zone = restore(p);
   addEventListener('pagehide', () => { save(); net.leave(); });
   begin(isHost ? `Room ${code}: friends join with this code` : `Joined room ${code}`, isHost ? zone : 1);
-  if (!isHost) setTimeout(() => { if (net.isHost) hud.toast(`Nobody was hosting ${code}, so you are hosting it now.`); }, 5000);
+  if (!isHost) setTimeout(() => { if (net.isHost && game.players.length < 2) hud.toast(`Nobody else is in room ${code}. Check the code, and that your friend has this same page open on claude.ai while signed in.`); }, 6000);
 }
 $('#startBtn').addEventListener('click', () => { if (phone()) enterFull(); startSolo(); });
 $('#howBtn').addEventListener('click', () => { $('#howto').hidden = false; });
-$('#howBack').addEventListener('click', () => { $('#howto').hidden = true; });
+$('#howBack').addEventListener('click', () => back($('#howto')));
+// Menu (P, Esc, the HUD's menu button or the book's Menu button), and the screens it opens
+function openMenu() { if (state !== 'play' && state !== 'book') return; if (state === 'book') book.hide(); letGo(); state = 'pause'; $('#pause').hidden = false; roomLine(); game.events.push({ type: 'hud' }); }
+function closeMenu() { for (const id of ['#pause', '#together', '#settings', '#howto']) $(id).hidden = true; if (state === 'pause') state = 'play'; }
+$('#menuBtn').addEventListener('click', e => { e.stopPropagation(); openMenu(); });
+$('#menuBtn').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); openMenu(); }, { passive: false });
+// a screen opened from another hides it, and Back shows it again
+for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => {
+  const id = '#' + b.dataset.open, from = b.closest('.screen'); if (id === '#together') showTogether(); if (id === '#settings') showSettings();
+  if (from) { from.hidden = true; $(id).dataset.back = from.id; } else delete $(id).dataset.back; $(id).hidden = false;
+});
+function back(scr) { scr.hidden = true; const from = scr.dataset.back; delete scr.dataset.back; if (from) document.getElementById(from).hidden = false; }
+for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => back(b.closest('.screen')));
+$('#togetherBtn').addEventListener('click', () => { showTogether(); $('#title').hidden = true; $('#together').dataset.back = 'title'; $('#together').hidden = false; });
+$('#titleBtn').addEventListener('click', () => { save(); location.reload(); });
+function roomLine() { const n = game.net, el = $('#menuRoom'); el.hidden = !n; if (n) el.textContent = `Room ${n.code} · ${game.players.length} slime${game.players.length === 1 ? '' : 's'} here`; }
+function showTogether() {
+  const n = game.net; $('#tgHosting').hidden = !n; $('#tgChoices').hidden = !!n;
+  if (n) { $('#tgCode').textContent = n.code; $('#tgWho').textContent = 'Here now: ' + game.players.map(p => p.name).join(', '); $('#tgNote').textContent = ''; }
+}
+$('#tgCopy').addEventListener('click', () => {
+  const code = game.net ? game.net.code : ''; if (!code) return;
+  const done = () => { $('#tgNote').textContent = `Copied ${code}. Send it to your friends.`; };
+  try { navigator.clipboard.writeText(code).then(done, () => { $('#tgNote').textContent = `Your code is ${code}.`; }); } catch { $('#tgNote').textContent = `Your code is ${code}.`; }
+});
+// Settings: sound, music and full screen, remembered on this device
+function showSettings() { $('#optSound').checked = !isMuted(); $('#optMusic').checked = musicOn(); }
+$('#optSound').addEventListener('change', e => { if (e.target.checked === isMuted()) toggleMute(); store.set('slime-sound', e.target.checked ? 1 : 0); });
+$('#optMusic').addEventListener('change', e => { setMusicOn(e.target.checked); store.set('slime-music', e.target.checked ? 1 : 0); });
+if (store.get('slime-sound') === 0 && !isMuted()) toggleMute();
+if (store.get('slime-music') === 0) setMusicOn(false);
 // the bestiary on the how-to-play screen, drawn from the game's own sprites
 {
   const icons = skillIcons(), rows = Object.entries(ENEMIES).filter(([, d]) => d.skill);
@@ -147,7 +184,7 @@ $('#howBack').addEventListener('click', () => { $('#howto').hidden = true; });
 $('#hostBtn').addEventListener('click', () => { if (phone()) enterFull(); startOnline(true); });
 $('#joinBtn').addEventListener('click', () => { if (phone()) enterFull(); startOnline(false); });
 $('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') startOnline(false); });
-$('#resumeBtn').addEventListener('click', () => { state = 'play'; $('#pause').hidden = true; });
+$('#resumeBtn').addEventListener('click', closeMenu);
 $('#restartBtn').addEventListener('click', () => { // ask once, then wipe this save and reload
   const btn = $('#restartBtn');
   if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Tap again to wipe the save'; return; }
@@ -166,7 +203,7 @@ const book = new SkillBook(game, skillIcons());
 function openBook() { if (state !== 'play') return; letGo(); state = 'book'; book.show(); }
 function closeBook() { if (state !== 'book') return; book.hide(); state = 'play'; game.events.push({ type: 'hud' }); }
 book.onClose = () => { state = 'play'; game.events.push({ type: 'hud' }); };
-book.onPause = () => { letGo(); state = 'pause'; $('#pause').hidden = false; game.events.push({ type: 'hud' }); };
+book.onPause = () => { state = 'book'; openMenu(); };
 $('#hud').addEventListener('pointerdown', e => {
   const p = game.localPlayers[0], el = e.target.closest('#hud0 .slot[data-k], #hud0 .page');
   if (!p || !el) return;
@@ -178,13 +215,25 @@ $('#tBook').addEventListener('touchstart', e => { openBook(); e.preventDefault()
 { const bi = skillIcons().book; if (bi) $('#tBook').style.setProperty('--book-icon', `url(${bi})`); }
 addEventListener('keydown', e => { if (e.code === 'Tab' && state !== 'title') e.preventDefault(); });
 
-openTransport().then(t => {
-  transport = t;
-  const note = $('#netNote');
-  if (t && t.kind === 'room') { note.innerHTML = 'Online co-op is on: <b>Host</b> to get a room code, or type a friend\'s code.'; }
-  else if (t) { note.textContent = 'Online play needs this page opened on claude.ai. Here, rooms only link tabs of this browser.'; }
-  else { note.textContent = 'Online play is not available in this browser.'; return; }
-  $('#hostBtn').disabled = false; $('#joinBtn').disabled = false;
+// Online play: say plainly whether it works for this viewer, and why not when it doesn't.
+const ONLINE_WHY = {
+  room: 'Play with up to 4 friends. Your own slime comes with you and is saved.',
+  denied: 'Online play is not available for you on this page. It works for people signed in to Claude who the page\'s owner added in Share. If you are signed out or opened a public link, sign in and ask the owner to add you. Solo play works.',
+  tabs: 'This copy of the game is not running on claude.ai, so rooms only link tabs of this browser (for testing).',
+  none: 'Online play is not available in this browser.'
+};
+$('#netNote').textContent = 'Checking online play...';
+const slowNet = setTimeout(() => { if (!transport) $('#netNote').textContent = 'Still checking online play...'; }, 6000);
+openTransport(20000).then(t => {
+  clearTimeout(slowNet); transport = t || { kind: 'none' };
+  const kind = transport.kind, ok = !!transport.join;
+  $('#netNote').textContent = kind === 'room' ? 'Online play is on: press Play together.' : kind === 'denied' ? 'Online play is not available for you here. Play together says why.' : kind === 'tabs' ? 'Online rooms only link tabs of this browser here.' : '';
+  $('#tgWhy').textContent = ONLINE_WHY[kind] || ONLINE_WHY.none;
+  $('#hostBtn').disabled = !ok; $('#joinBtn').disabled = !ok; $('#codeIn').disabled = !ok;
+  $('#tgChoices').classList.toggle('off', !ok);
+  // came back from a game to host or join
+  let go = null; try { go = JSON.parse(sessionStorage.getItem('slime-go')); sessionStorage.removeItem('slime-go'); } catch { /* none */ }
+  if (go && ok && state === 'title') { if (go.host) startOnline(true); else if (go.code) startOnline(String(go.code)); }
 });
 
 function loop(now) {
@@ -208,10 +257,10 @@ function loop(now) {
   } else if (state === 'play' || ((state === 'pause' || state === 'book') && game.net)) {
     if (state === 'book' && ['Escape', 'KeyK', 'Tab', 'KeyI', 'KeyB'].some(wasPressed)) closeBook();
     else if (state === 'play' && ['KeyK', 'Tab', 'KeyI', 'KeyB'].some(wasPressed)) openBook();
-    else if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) { letGo(); state = 'pause'; $('#pause').hidden = false; }
-    else if (state === 'pause' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'play'; $('#pause').hidden = true; }
-    if (wasPressed('KeyM')) { const m = toggleMute(); hud.toast(m ? 'Sound off (M)' : 'Sound on (M)'); }
-    if (wasPressed('KeyN')) { setMusicOn(!musicOn()); hud.toast(musicOn() ? 'Music on (N)' : 'Music off (N)'); }
+    else if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) openMenu();
+    else if (state === 'pause' && (wasPressed('Escape') || wasPressed('KeyP'))) closeMenu();
+    if (wasPressed('KeyM')) { const m = toggleMute(); store.set('slime-sound', m ? 0 : 1); hud.toast(m ? 'Sound off (M)' : 'Sound on (M)'); }
+    if (wasPressed('KeyN')) { setMusicOn(!musicOn()); store.set('slime-music', musicOn() ? 1 : 0); hud.toast(musicOn() ? 'Music on (N)' : 'Music off (N)'); }
     if (!game.net && game.players.length < 2 && p2JoinPressed()) { game.addPlayer(1); hud.toast('Pip joins on the gamepad! X, Y and B cast, A eats.'); }
     // online games keep running while paused, so the others aren't frozen; your slime just stands still
     const inputs = state === 'play' ? game.localPlayers.map((_, i) => readPlayer(i)) : [{}];
@@ -229,7 +278,7 @@ function loop(now) {
     }
     saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }
   } else if (state === 'pause') {
-    if (wasPressed('Escape') || wasPressed('KeyP')) { state = 'play'; $('#pause').hidden = true; }
+    if (wasPressed('Escape') || wasPressed('KeyP')) closeMenu();
   }
   const aiming = state === 'play' && mouseAiming();
   ren.cursor = aiming ? mouse : null; document.body.classList.toggle('mouse', aiming);
