@@ -61,7 +61,7 @@ function restore(p) {
   p.eatenHere = s.eatenHere && typeof s.eatenHere === 'object' && (s.zone | 0) === zone ? s.eatenHere : {};
   p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(14, s.bonusHp | 0);
   p.cores = Array.isArray(s.cores) ? s.cores.filter(c => CORES[c]) : []; p.coreOn = Array.isArray(s.coreOn) ? s.coreOn.filter(c => p.cores.includes(c)).slice(0, 2) : [];
-  p.eats = s.eats | 0; p.played = Math.max(0, +s.played || 0);
+  p.eats = s.eats | 0; p.dex = {}; if (s.dex && typeof s.dex === 'object') for (const [t, n] of Object.entries(s.dex)) if (ENEMIES[t]) p.dex[t] = Math.max(0, n | 0); p.played = Math.max(0, +s.played || 0);
   p.maxHp = game.hpMax(p); p.hp = p.maxHp;
   hud.toast(zone > 1 ? 'Welcome back! You pick up where you left off.' : 'Welcome back! Your slime kept its skills.');
   return zone;
@@ -69,7 +69,7 @@ function restore(p) {
 let wiped = false;
 function save() {
   const p = game.localPlayers[0]; if (!p || wiped) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, eatenHere: p.eatenHere || {}, chests: [...(game.chests || [])], cleared: game.cleared || 0, eats: p.eats || 0, played: Math.round(p.played || 0), zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, eatenHere: p.eatenHere || {}, chests: [...(game.chests || [])], cleared: game.cleared || 0, eats: p.eats || 0, dex: p.dex || {}, played: Math.round(p.played || 0), zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
 // ---------- starting ----------
@@ -82,8 +82,12 @@ function begin(bannerSub, zone = 1) {
 function startSolo() {
   unlockAudio(); if (state !== 'title') return;
   game.localPlayers[0].name = myName();
+  const fresh = !(store.get(progressKey) || {}).skills; // a brand new slime gets a few lines of story first
   begin('', restore(game.localPlayers[0]));
+  if (fresh) { state = 'story'; $('#story').hidden = false; }
 }
+function closeStory() { if (state !== 'story') return; $('#story').hidden = true; state = 'play'; }
+$('#storyBtn').addEventListener('click', closeStory);
 async function startOnline(isHost) {
   unlockAudio(); if (state !== 'title' || !transport) return;
   let code = isHost ? makeCode() : $('#codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -139,6 +143,7 @@ $('#hud').addEventListener('pointerdown', e => {
   game.events.push({ type: 'hud' }); e.preventDefault();
 });
 $('#tBook').addEventListener('touchstart', e => { openBook(); e.preventDefault(); }, { passive: false });
+{ const bi = skillIcons().book; if (bi) $('#tBook').style.setProperty('--book-icon', `url(${bi})`); }
 addEventListener('keydown', e => { if (e.code === 'Tab' && state !== 'title') e.preventDefault(); });
 
 openTransport().then(t => {
@@ -158,6 +163,8 @@ function loop(now) {
     if (!typing && (wasPressed('Enter') || wasPressed('Space') || wasPressed('NumpadEnter'))) startSolo();
     game.t += dt; game.updateFx(dt); game.updateCamera(dt);
     game.cam.x += Math.sin(game.t * 0.15) * 0.15;
+  } else if (state === 'story') {
+    if (['Enter', 'Space', 'Escape', 'NumpadEnter'].some(wasPressed)) closeStory();
   } else if (state === 'book' && !game.net) { // solo: the world waits while you read your book
     if (['Escape', 'KeyK', 'Tab', 'KeyI', 'KeyB'].some(wasPressed)) closeBook();
     hud.tick(0);
@@ -191,6 +198,6 @@ requestAnimationFrame(loop);
 
 // for tests and screenshots
 window.__game = game;
-window.__start = startSolo;
+window.__start = startSolo; window.__closeStory = closeStory;
 window.__online = startOnline;
 window.__ren = ren; window.__hud = hud;

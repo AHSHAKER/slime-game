@@ -602,9 +602,9 @@ export class Game {
   gateNeed() { return this.zone === 2 ? 12 : 10; }
   // What to do next, in one short line for the quest tracker.
   objective(p) {
-    const LANDS = ['Sunny meadow', 'Frostfen', 'Ember caves', 'Gloom marsh'], b = this.boss, name = b ? ENEMIES[b.type].name : 'boss';
+    const LANDS = ['the Sunny meadow', 'Frostfen', 'the Ember caves', 'the Gloom marsh'], b = this.boss, name = b ? ENEMIES[b.type].name.toLowerCase() : 'boss'; // lower case mid-sentence, like the toasts
     const gateName = ['the hollow', 'the ice gate', 'the basalt gate', 'the bramble gate'][this.zone - 1];
-    if (this.won) return this.zone < LAST_ZONE ? `Step into the portal to reach the ${LANDS[this.zone]}` : 'Every land is cleared. Hunt elders and find the skills you are missing';
+    if (this.won) return this.zone < LAST_ZONE ? `Step into the portal to reach ${LANDS[this.zone]}` : 'Every land is cleared. Hunt elders and find the skills you are missing';
     if (!this.gate.open) {
       if (this.zone === 1) return p && p.stage === 1 ? `Eat creatures to evolve (${Math.floor(100 * p.essence / EVOLVE_AT)}%) and open the hollow` : 'Evolve to open the hollow in the north';
       if (this.mode === 'client') return `Beat creatures to open ${gateName}`;
@@ -623,7 +623,7 @@ export class Game {
     if (isBoss(e)) this.winZone(p);
   }
   gain(p, e) {
-    const d = ENEMIES[e.type]; p.eats = (p.eats || 0) + 1;
+    const d = ENEMIES[e.type]; p.eats = (p.eats || 0) + 1; p.dex = p.dex || {}; p.dex[e.type] = (p.dex[e.type] || 0) + 1;
     p.hp = Math.min(p.maxHp, p.hp + 1);
     if (this.mode !== 'client') this.countKill();
     if (BRANCHES[e.type]) { p.eaten = p.eaten || {}; p.eaten[e.type] = (p.eaten[e.type] || 0) + 1; p.lastEaten = e.type; p.eatenHere = p.eatenHere || {}; p.eatenHere[e.type] = (p.eatenHere[e.type] || 0) + 1; }
