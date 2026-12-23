@@ -64,9 +64,15 @@ export function p2JoinPressed() {
 export function endFrame() { pressed.clear(); }
 
 // On-screen joystick and buttons for phones.
+// They show only on a phone or tablet, or after a real touch on the screen, and hide again
+// as soon as a mouse or keyboard is used (a Windows laptop with a touch screen gets both).
 export function setupTouch(root) {
-  if (!('ontouchstart' in window) && !navigator.maxTouchPoints) return;
-  root.classList.add('touch');
+  const on = v => { root.classList.toggle('touch', v); if (!v) { touch.active = false; touch.x = touch.y = 0; } };
+  on(matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+  addEventListener('touchstart', () => on(true), { passive: true, capture: true });
+  addEventListener('keydown', e => { if (!e.repeat) on(false); }, { capture: true });
+  let mx = null, my = null;
+  addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; if (mx !== null && Math.hypot(e.clientX - mx, e.clientY - my) > 6) on(false); mx = e.clientX; my = e.clientY; });
   const stick = root.querySelector('#stick'), knob = stick.querySelector('i');
   let id = null, cx = 0, cy = 0;
   stick.addEventListener('touchstart', e => { const t = e.changedTouches[0]; id = t.identifier; const r = stick.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; touch.active = true; e.preventDefault(); }, { passive: false });

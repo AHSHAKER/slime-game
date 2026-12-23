@@ -6,7 +6,7 @@ body { display: grid; place-items: center; font: 16px/1.4 "Pixelify Sans", monos
 #game, #ov { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #game { image-rendering: pixelated; image-rendering: crisp-edges; }
 #ov { pointer-events: none; }
-#hud { position: absolute; inset: 0; pointer-events: none; font-size: clamp(9px, 1.45cqw, 18px); }
+#hud { position: absolute; inset: 0; pointer-events: none; font-size: clamp(8px, 1.2cqw, 15px); }
 .pnl { position: absolute; background: var(--panel); padding: .5em .65em; box-shadow: inset 0 0 0 .14em var(--edge), inset 0 0 0 .28em var(--ink);
   clip-path: polygon(.28em 0, calc(100% - .28em) 0, 100% .28em, 100% calc(100% - .28em), calc(100% - .28em) 100%, .28em 100%, 0 calc(100% - .28em), 0 .28em); }
 .ply { left: 1.4%; top: 2.4%; width: 22.6em; }
@@ -63,11 +63,11 @@ kbd { font: 600 .85em "Pixelify Sans"; color: var(--text); background: #262b44; 
 .small { color: var(--mute); font-size: .8em; margin: .4em 0 0; }
 #touchui { display: none; }
 body.touch #touchui { display: block; position: absolute; inset: 0; pointer-events: none; }
-#stick { position: absolute; left: 3%; bottom: 6%; width: 22%; aspect-ratio: 1; max-width: 160px; border-radius: 50%; background: rgba(24,20,37,.45); box-shadow: inset 0 0 0 3px rgba(139,155,180,.5); pointer-events: auto; display: grid; place-items: center; }
+#stick { position: absolute; left: 3%; bottom: 6%; width: 17%; aspect-ratio: 1; max-width: 120px; border-radius: 50%; background: rgba(24,20,37,.45); box-shadow: inset 0 0 0 3px rgba(139,155,180,.5); pointer-events: auto; display: grid; place-items: center; }
 #stick i { width: 42%; aspect-ratio: 1; border-radius: 50%; background: rgba(192,203,220,.75); box-shadow: 0 0 0 3px var(--ink); }
 .tbtns { position: absolute; right: 3%; bottom: 6%; display: flex; gap: 8px; align-items: end; pointer-events: auto; }
-.tbtns button { font: 700 14px "Pixelify Sans"; color: var(--text); background: rgba(24,20,37,.75); border: 0; width: 64px; height: 64px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--edge); }
-#tAttack { width: 80px; height: 80px; background: rgba(254,174,52,.85); color: var(--ink); }
+.tbtns button { font: 700 12px "Pixelify Sans"; color: var(--text); background: rgba(24,20,37,.6); border: 0; width: 52px; height: 52px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--edge); }
+#tAttack { width: 64px; height: 64px; background: rgba(254,174,52,.8); color: var(--ink); }
 body.touch .mapbox { bottom: auto; top: 30%; }
 body.touch .keys { display: none; }
 @media (max-width: 700px) { .keys { grid-template-columns: 1fr; } }
@@ -114,3 +114,8 @@ body.touch .join { display: none; }
 #hud0 .slot[data-k], #hud0 .page { pointer-events: auto; cursor: pointer; }
 /* keep the play HUD and touch buttons out of the way while the title is up */
 body:has(#title:not([hidden])) #hud, body:has(#title:not([hidden])) #touchui { visibility: hidden; }
+/* phones: a compact HUD so most of the screen is the game */
+body.touch #hud { font-size: clamp(7px, 0.95cqw, 11px); }
+body.touch #hud .tip { display: none; }
+body.touch #hud kbd { display: none; }
+body.touch .mapbox { transform: scale(.7); transform-origin: top right; }
