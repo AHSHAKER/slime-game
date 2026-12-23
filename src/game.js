@@ -531,7 +531,7 @@ export class Game {
     if (p.stage === 2 && !p.branch) {
       const counts = Object.entries(p.eaten || {});
       if (counts.length) { counts.sort((a, b) => b[1] - a[1] || (a[0] === p.lastEaten ? -1 : b[0] === p.lastEaten ? 1 : 0)); p.branch = counts[0][0]; }
-      if (p.branch === 'boar' || p.branch === 'lizard') p.bonusHp += 2;
+      if (p.branch === 'boar' || p.branch === 'lizard' || p.branch === 'beetle') p.bonusHp += 2;
     }
     p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp; p.flash = 0.4;
     if (p.stage === 3) p.essence = EVOLVE_AT;
@@ -939,8 +939,8 @@ export class Game {
     if (e.state === 'breath') { // a cone of fire
       e.shakeX = Math.sin(e.t * 30) * 0.6;
       if (e.t > 0.6 && target) {
-        const a0 = Math.atan2(target.y - e.y, target.x - e.x);
-        for (let i = 0; i < 7; i++) { const a = a0 + (i / 6 - 0.5) * 0.9; this.shots.push({ x: e.x, y: e.y - 20, vx: Math.cos(a) * 115, vy: Math.sin(a) * 115, l: 1.3, dmg: 1, from: 'e', img: 'fireball', hit: new Set() }); }
+        e.face = target.x > e.x ? 1 : -1; const a0 = Math.atan2(target.y - e.y + 22, target.x - e.x - e.face * 26);
+        for (let i = 0; i < 7; i++) { const a = a0 + (i / 6 - 0.5) * 0.9; this.shots.push({ x: e.x + e.face * 26, y: e.y - 22, vx: Math.cos(a) * 115, vy: Math.sin(a) * 115, l: 1.3, dmg: 1, from: 'e', img: 'fireball', hit: new Set() }); }
         sfx.screech(); e.state = 'walk'; e.t = -0.3;
       }
       return;

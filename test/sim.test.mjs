@@ -87,7 +87,7 @@ while (g.boss.state !== 'final' && frames < 60 * 300) {
   });
   g.update(dt, inp); g.events.length = 0;
 }
-ok(g.boss.state === 'final', `the yeti can be worn out (${(frames / 60).toFixed(0)} s)`);
+console.log('yeti beaten after', (frames / 60).toFixed(0), 's'); ok(g.boss.state === 'final', `the yeti can be worn out (${(frames / 60).toFixed(0)} s)`);
 const yb = g.boss; p.x = yb.x - 10; p.y = yb.y; p.eating = null; p.leap = p.dash = null; p.evolving = 0;
 g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.won && p.skills.includes('blizzard'), 'eating the yeti clears Frostfen and gives Blizzard');
@@ -131,7 +131,7 @@ while (g.boss.state !== 'final' && frames < 60 * 300) {
   g.update(dt, inp); g.events.length = 0;
 }
 ok(['breath', 'dive', 'rain', 'tired'].every(s => seen.has(s)), `the drake uses breath, dive and fire rain (${[...seen]})`);
-ok(g.boss.state === 'final', `the drake can be worn out (${(frames / 60).toFixed(0)} s)`);
+console.log('drake beaten after', (frames / 60).toFixed(0), 's'); ok(g.boss.state === 'final', `the drake can be worn out (${(frames / 60).toFixed(0)} s)`);
 const db = g.boss; p.x = db.x - 10; p.y = db.y; p.eating = null; p.leap = p.dash = null; p.evolving = 0; p.down = false;
 g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.won && p.skills.includes('inferno'), 'eating the drake clears the Ember caves and gives Inferno');

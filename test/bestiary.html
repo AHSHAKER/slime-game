@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Enemy gallery</title>
+<style>body{background:#2a2034;margin:0;padding:8px}canvas{image-rendering:pixelated;width:960px;height:480px;display:block}</style></head>
+<body><canvas id="c" width="240" height="120"></canvas>
+<script type="module">
+// Developer page: enemy sprites side by side, to check the art.
+import { buildEnemyArt, ENEMY_ART } from '../src/creatureart.js';
+buildEnemyArt();
+const g = document.getElementById('c').getContext('2d');
+const names = new URLSearchParams(location.search).get('n')?.split(',') || ['imp', 'beetle', 'drake', 'drakeSleep', 'yeti', 'golem'];
+let x = 4;
+for (const n of names) { const a = ENEMY_ART[n], im = a.r ? a.r[0] : a; g.drawImage(im, x, 110 - im.height * (n.startsWith('drake') || n === 'yeti' || n === 'golem' ? 2 : 1), im.width * (n.startsWith('drake') || n === 'yeti' || n === 'golem' ? 2 : 1), im.height * (n.startsWith('drake') || n === 'yeti' || n === 'golem' ? 2 : 1)); x += im.width * 2 + 6; }
+</script></body></html>

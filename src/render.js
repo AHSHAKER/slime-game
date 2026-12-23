@@ -150,7 +150,7 @@ export class Renderer {
     const G = this.game, g = this.g, t = G.t, art = ENEMY_ART[e.type];
     let img, frame = Math.floor(t * (e.type === 'bat' ? 9 : isBoss(e) ? 2.4 : 4) + e.wobble) % 2;
     if (e.daze > 0 || e.stun > 0 || (isBoss(e) && e.state !== 'walk')) frame = 0;
-    const flip = e.type === 'boar' || e.type === 'lizard' ? e.face > 0 : isBoss(e) ? false : e.face < 0;
+    const flip = e.type === 'boar' || e.type === 'lizard' ? e.face > 0 : isBoss(e) ? e.type === 'drake' && e.face < 0 : e.face < 0;
     const set = e.flash > 0 ? (flip ? art.wl : art.wr) : (flip ? art.l : art.r);
     img = set[frame];
     if (isBoss(e) && e.state === 'sleep') img = ENEMY_ART[e.type + 'Sleep'];
