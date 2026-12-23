@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slime evolution</title>
+<meta name="claude:search" content="A co-op pixel art browser game where you play a jelly slime in a top-down 16-bit world of meadows, a pond, mossy ruins and a cave. Hit enemies until they are dazed, eat them to steal their skills, evolve, and beat a stone golem boss. Two players can share one keyboard. Similar to classic top-down action RPGs and slime reincarnation stories.">
+<meta name="description" content="A co-op pixel art browser game: play a slime, eat enemies to steal their skills, evolve, and beat the stone golem.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="320" height="180" aria-label="Slime evolution game"></canvas>
+  <canvas id="ov" aria-hidden="true"></canvas>
+  <div id="hud">
+    <div class="pnl ply" id="hud0" hidden></div>
+    <div class="pnl ply right" id="hud1" hidden></div>
+    <div class="pnl join" id="join">Player 2: press <b>Enter</b> to join</div>
+    <div class="pnl party" id="party" hidden></div>
+    <div class="pnl mapbox"><canvas id="mini" width="80" height="60"></canvas></div>
+    <div id="banner"><b></b><span></span></div>
+    <div id="toast" class="pnl"></div>
+    <div class="pnl boss" id="boss" hidden><b>Stone golem</b><s><i></i></s></div>
+  </div>
+  <div id="touchui">
+    <div id="stick"><i></i></div>
+    <div class="tbtns"><button id="tNext" aria-label="Swap skill">Swap</button><button id="tEat" aria-label="Eat">Eat</button><button id="tAttack" aria-label="Attack">Skill</button></div>
+  </div>
+
+  <div class="screen" id="title">
+    <div class="card">
+      <h1>Slime <span>evolution</span></h1>
+      <p class="lede">Hit enemies until they are dazed, then eat them to steal their skills. Evolve, open the stone gate and beat the golem.</p>
+      <div class="menu">
+        <div class="row"><label for="nick">Your name</label><input id="nick" class="field" maxlength="14" value="Mochi" autocomplete="off"></div>
+        <div class="row"><button id="startBtn" class="btn">Play solo</button><button id="hostBtn" class="btn alt" disabled>Host online</button></div>
+        <div class="row"><input id="codeIn" class="field code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button id="joinBtn" class="btn alt small" disabled>Join room</button></div>
+        <p class="netnote" id="netNote">Checking online play...</p>
+      </div>
+      <div class="keys">
+        <div><h2>Player 1</h2><p><kbd>W A S D</kbd> move</p><p><kbd>Space</kbd> use skill</p><p><kbd>E</kbd> eat or use</p><p><kbd>Q</kbd> or <kbd>1-6</kbd> swap skill</p></div>
+        <div><h2>Player 2 (same keyboard, solo only)</h2><p><kbd>Arrows</kbd> move</p><p><kbd>Enter</kbd> use skill, joins too</p><p><kbd>Right Shift</kbd> eat</p><p><kbd>/</kbd> swap skill</p></div>
+      </div>
+      <p class="small">Gamepads work too. <kbd>P</kbd> pause, <kbd>M</kbd> sound. On a phone, use the on-screen stick.</p>
+    </div>
+  </div>
+  <div class="screen" id="pause" hidden><div class="card small-card"><h1>Paused</h1><button id="resumeBtn" class="btn">Resume</button></div></div>
+  <div class="screen" id="win" hidden><div class="card small-card"><h1>Zone <span>cleared</span></h1><p class="lede">The golem's core made you a crystal slime. More zones, bosses and online co-op come in the next builds.</p><button id="keepBtn" class="btn">Keep playing</button></div></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

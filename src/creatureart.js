@@ -1,0 +1,211 @@
+// Slimes (drawn pixel by pixel so they can squash, stretch and grow parts)
+// and enemy sprites.
+
+import { C, px, sprite, silhouette, flipX, BAYER } from './core.js';
+
+// Colour sets for each player, at normal and evolved (crystal) form.
+export const PALETTES = [
+  { c: '#0099db', l: '#2ce8f5', d: '#124e89', o: '#0b2f5c', core: '#073a6b', glow: '#2ce8f5', name: 'blue' },
+  { c: '#f6757a', l: '#ffc3c0', d: '#b5404a', o: '#5e1a26', core: '#7a2430', glow: '#f6757a', name: 'pink' },
+  { c: '#63c74d', l: '#c6f37a', d: '#2f7a3a', o: '#163d22', core: '#1c4d2a', glow: '#9cc94a', name: 'green' },
+  { c: '#f7c548', l: '#fff1a8', d: '#b97a1c', o: '#5a3510', core: '#7a4a12', glow: '#fee761', name: 'yellow' },
+  { c: '#b07ee8', l: '#e2c8ff', d: '#6a45a8', o: '#2e1a52', core: '#3e2470', glow: '#c9a6ff', name: 'lilac' }
+];
+export const EVOLVED = [
+  { c: '#7b4fd0', l: '#b59cf5', d: '#46308f', o: '#221647', core: '#2ce8f5', glow: '#2ce8f5' },
+  { c: '#e8597a', l: '#ffb3c6', d: '#9e2f52', o: '#4a1226', core: '#fff3b0', glow: '#ffb3c6' },
+  { c: '#2fbf8a', l: '#a8ffd8', d: '#1a7a5a', o: '#0b3a2a', core: '#fff3b0', glow: '#a8ffd8' },
+  { c: '#f7a428', l: '#fee761', d: '#b5651d', o: '#5b2d0b', core: '#fff3b0', glow: '#fee761' },
+  { c: '#5a6fe8', l: '#b8c4ff', d: '#2f3c9e', o: '#141a4a', core: '#2ce8f5', glow: '#b8c4ff' }
+];
+export const SLOT_COLORS = ['#9fe8ff', '#ffc3c0', '#c6f37a', '#fff1a8', '#e2c8ff'];
+
+const SIZE = { 1: [9, 8], 2: [11, 9.5], 3: [13, 11] };
+
+// Draws a slime with its bottom centre at (cx, cy).
+// o: { t, sq (squash), lift, big, glow, mouth, inside (sprite being eaten), flash, look (-1|1),
+//      parts: { horns, wings, crystals, cap, fin }, stage, puddle }
+export function drawSlime(g, pal, cx, cy, o) {
+  const [bw, bh] = SIZE[o.stage || 1];
+  const sq = o.sq || 0, big = o.big || 1, t = o.t || 0, parts = o.parts || {};
+  let w = bw * (1 + sq) * big, h = bh * (1 - sq) * big;
+  if (o.puddle) { w = bw * 1.5; h = 2.5; }
+  const lift = o.lift || 0, by = cy - lift;
+  cx = Math.round(cx);
+
+  // shadow on the ground
+  const sw = Math.max(3, w * (1 - Math.min(lift, 16) / 32));
+  g.globalAlpha = 0.32; g.fillStyle = C.ink; g.beginPath(); g.ellipse(cx, Math.round(cy), sw, 2.4, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+
+  // soft dithered glow
+  const gr = w * 1.8;
+  g.globalAlpha = 0.26; g.fillStyle = pal.glow;
+  for (let yy = -gr; yy <= gr; yy += 1) for (let xx = -gr; xx <= gr; xx += 1) {
+    const d = Math.hypot(xx, yy * 1.2) / gr;
+    if (d >= 1) continue;
+    const X = Math.round(cx + xx), Y = Math.round(by - h + yy);
+    if ((1 - d) * (o.glow || 0.5) * 16 > BAYER[(X & 3) + (Y & 3) * 4]) g.fillRect(X, Y, 1, 1);
+  }
+  g.globalAlpha = 1;
+
+  // bat wings behind the body
+  if (parts.wings && !o.puddle) {
+    const up = Math.sin(t * 14) > 0;
+    const wing = up ? ['.....ww', '...wwwm', '.wwwmmm', 'wwmmm..', 'wm.....'] : ['wm.....', 'wwmm...', '.wwmmm.', '...wwmm', '.....ww'];
+    wing.forEach((r, j) => [...r].forEach((ch, i) => {
+      if (ch === '.') return;
+      const col = ch === 'w' ? '#561723' : C.mag;
+      px(g, col, Math.round(cx - w - 6 + i), Math.round(by - h - 3 + j));
+      px(g, col, Math.round(cx + w + 6 - i), Math.round(by - h - 3 + j));
+    }));
+  }
+
+  // jelly body
+  const tip = 0.6;
+  const inside = (dx, dy) => { const ny = dy / h, nx = dx / (w * (ny < -0.55 ? 1 - (-ny - 0.55) * tip : 1)); return nx * nx + Math.abs(ny) ** (ny > 0 ? 4 : 2) < 1; };
+  const X0 = cx, Y0 = Math.round(by - h);
+  const H2 = Math.ceil(h) + 1, W2 = Math.ceil(w) + 1;
+  for (let yy = -H2; yy <= H2; yy++) for (let xx = -W2; xx <= W2; xx++) {
+    if (!inside(xx, yy)) continue;
+    const edge = !inside(xx - 1, yy) || !inside(xx + 1, yy) || !inside(xx, yy - 1) || !inside(xx, yy + 1);
+    const ny = yy / h, nx = xx / w, l = -nx * 0.55 - ny * 0.75;
+    const col = o.flash ? C.wh : edge ? pal.o : ny > 0.55 ? pal.d : l > 0.5 ? pal.l : pal.c;
+    g.globalAlpha = edge || o.flash ? 1 : 0.9; px(g, col, X0 + xx, Y0 + yy);
+  }
+  g.globalAlpha = 1;
+  if (o.puddle) return { top: Y0 - 2 };
+
+  // core, with whatever is being digested inside it
+  const cr = Math.max(2, w * 0.28), ccx = X0 + Math.round(Math.sin(t * 1.7) * w * 0.15), ccy = Y0 + Math.round(h * 0.25);
+  g.globalAlpha = o.stage === 3 ? 0.85 : 0.45; g.fillStyle = pal.core;
+  for (let yy = -cr; yy <= cr; yy++) for (let xx = -cr; xx <= cr; xx++) if (xx * xx + yy * yy <= cr * cr) g.fillRect(ccx + xx, ccy + yy, 1, 1);
+  g.globalAlpha = 1;
+  if (o.stage === 3) { px(g, C.wh, ccx - 1, ccy - 1, 2, 1); }
+  if (o.inside) {
+    const s = o.inside.s, im = o.inside.img, iw = Math.max(1, Math.round(im.width * s)), ih = Math.max(1, Math.round(im.height * s));
+    g.globalAlpha = 0.5 + s * 0.3; g.drawImage(im, ccx - (iw >> 1), ccy - (ih >> 1), iw, ih); g.globalAlpha = 1;
+  }
+
+  // shine
+  px(g, C.wh, X0 - Math.round(w * 0.5), Y0 - Math.round(h * 0.55), 2, 1);
+  px(g, C.wh, X0 - Math.round(w * 0.5) - 1, Y0 - Math.round(h * 0.55) + 1);
+
+  // eyes look the way the slime moves
+  const look = Math.round((o.lookX || 0) * 1.5), lookY = Math.round((o.lookY || 0));
+  const blink = (t * 0.9 + cx * 0.13) % 4 < 0.12, ey = Y0 - Math.round(h * 0.12) + lookY, ex = Math.max(2, Math.round(w * 0.32));
+  for (const s of [-1, 1]) {
+    const ax = X0 + s * ex - (s < 0 ? 1 : 0) + look;
+    if (o.hurt) { px(g, C.ink, ax, ey, 1, 1); px(g, C.ink, ax + 1, ey + 1, 1, 1); px(g, C.ink, ax + 1, ey, 1, 1); px(g, C.ink, ax, ey + 1); }
+    else if (blink) px(g, C.ink, ax, ey + 1, 2, 1);
+    else { px(g, C.ink, ax, ey, 2, 3); px(g, C.wh, ax, ey, 1, 1); }
+  }
+  if (o.mouth) px(g, C.ink, X0 - 1 + look, ey + 4, 3, 2); else px(g, pal.o, X0 + look, ey + 3);
+
+  let top = Y0 - 2;
+  // horns from the boar
+  if (parts.horns) {
+    const hy = Y0 - Math.round(h * 0.6);
+    for (const s of [-1, 1]) {
+      const hx = X0 + s * Math.round(w * 0.55);
+      const pts = [[0, 0], [0, -1], [s, -2], [s, -3], [s * 2, -4]];
+      pts.forEach(([a, c]) => px(g, C.ink, hx + a - 1, hy + c, 3, 1));
+      pts.forEach(([a, c]) => px(g, c < -2 ? C.wh : C.sand, hx + a, hy + c));
+    }
+    top = Math.min(top, hy - 6);
+  }
+  // little mushroom cap from the spore mushroom
+  if (parts.cap) {
+    const cy2 = Y0 - Math.round(h * 0.9) + 1, cx2 = X0 + Math.round(w * 0.35);
+    ['.rrr.', 'rwrrr', 'rrrwr'].forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') px(g, ch === 'r' ? C.red : C.wh, cx2 - 2 + i, cy2 - 2 + j); }));
+    px(g, C.ink, cx2 - 2, cy2 - 3, 3, 1);
+    top = Math.min(top, cy2 - 4);
+  }
+  // water fin from the frog
+  if (parts.fin) {
+    const fx = X0 - Math.round(w * 0.3), fy = Y0 - Math.round(h * 0.75);
+    [[0, 0, 3], [0, -1, 2], [1, -2, 1]].forEach(([a, b, l]) => { px(g, C.w2, fx + a, fy + b, l, 1); });
+    px(g, C.wh, fx + 1, fy - 2);
+  }
+  // crystals and orbiting motes after the final evolution
+  if (parts.crystals) {
+    const cy2 = Y0 - Math.round(h * 0.8);
+    [[-4, 5], [0, 8], [4, 5]].forEach(([a, hh]) => {
+      for (let j = 0; j < hh; j++) { const ww = j < 2 ? 0 : 1; px(g, C.ink, X0 + a - ww - 1, cy2 - j, ww * 2 + 3, 1); }
+      for (let j = 0; j < hh; j++) { const ww = j < 2 ? 0 : 1; px(g, j > hh - 3 ? C.wh : pal.l, X0 + a - ww, cy2 - j, ww * 2 + 1, 1); if (ww) px(g, pal.c, X0 + a + 1, cy2 - j); }
+    });
+    for (let m = 0; m < 3; m++) {
+      const a = t * 1.6 + m * 2.1, mx = Math.round(cx + Math.cos(a) * (w + 6)), my = Math.round(by - h + Math.sin(a) * 5);
+      px(g, pal.glow, mx, my); if (Math.sin(a) > 0) px(g, C.wh, mx, my - 1);
+    }
+    top = Math.min(top, cy2 - 9);
+  }
+  return { top };
+}
+
+// ---------- enemy sprites ----------
+export const ENEMY_ART = {};
+
+export function buildEnemyArt() {
+  const A = ENEMY_ART;
+  const two = (a, b) => { const fr = [a, b]; return { r: fr, l: fr.map(flipX), wr: fr.map(f => silhouette(f, C.wh)), wl: fr.map(f => silhouette(flipX(f), C.wh)) }; };
+
+  const mp = { r: C.red, w: C.wh, o: C.red0, s: C.sand, k: C.ink };
+  A.mushroom = two(
+    sprite(['...rrrr...', '.rrwrrrrr.', 'rrrrrrwrrr', 'rwwrrrrrrr', 'rrrrrwrrwr', 'oooooooooo', '..ssssss..', '..sksksss.', '..ssssss..', '..s....s..'], mp),
+    sprite(['...rrrr...', '.rrwrrrrr.', 'rrrrrrwrrr', 'rwwrrrrrrr', 'rrrrrwrrwr', 'oooooooooo', '..ssssss..', '..sksksss.', '..ssssss..', '...s..s...'], mp));
+
+  const bp = { b: C.d0, l: C.d1, n: C.pk, w: C.wh, k: C.ink, d: C.cl0, t: C.d1, h: C.cl0 };
+  A.boar = two(
+    sprite(['......h..h......', '...bbbbbbbbbbb..', '..bbbbbbbbbbbbb.', '.kbbbbbbbbbbbbbt', 'wbbbbbbbbbbbbbb.', 'nwlllbbbbbbbbbb.', '.nlll.bbbbbbbbb.', '..lllllllllll...', '..dd.dd...dd.dd.'], bp),
+    sprite(['......h..h......', '...bbbbbbbbbbb..', '..bbbbbbbbbbbbb.', '.kbbbbbbbbbbbbbt', 'wbbbbbbbbbbbbbb.', 'nwlllbbbbbbbbbb.', '.nlll.bbbbbbbbb.', '..lllllllllll...', '...dd.dd.dd.dd..'], bp));
+
+  const bt = { b: C.pur, w: C.mag, e: C.gold };
+  A.bat = two(
+    sprite(['w..........w', 'ww........ww', 'www.bbbb.www', '.wwbebbebww.', '..wbbbbbbw..', '....bbbb....', '.....bb.....'], bt),
+    sprite(['............', '....bbbb....', '...bebbeb...', '.wwbbbbbbww.', 'wwwwbbbbwwww', 'ww..bbbb..ww', 'w....bb....w'], bt));
+
+  const fp = { g: C.g3, l: C.g4, e: C.wh, k: C.ink, m: C.g1, f: C.g2, y: C.yel };
+  A.frog = two(
+    sprite(['..ee....ee..', '.ekeggggeke.', '.gggggggggg.', 'gggmmmmmmggg', 'gyllllllllyg', '.gllllllllg.', 'ff.gggggg.ff'], fp),
+    sprite(['..ee....ee..', '.ekeggggeke.', '.gggggggggg.', 'gggmmmmmmggg', 'gyllllllllyg', 'fgllllllllgf', 'f..gggggg..f'], fp));
+
+  const gp = { s: C.s2, l: C.s3, d: C.s1, c: C.w2, m: C.moss, k: C.s0, g: C.g3 };
+  const golemRows = [
+    '........mmgmmmmm........', '......mmssssssssmm......', '.....sslllsssssssds.....', '.....slsscccsscccsd.....', '.....ssssssssssssdd.....',
+    '......ssskkkkkksdd......', '..ss...dssssssddd...ss..', '.slls.sssssssssssd.slsd.', 'sllssssslllscssssdsssddd', 'slssdsslllcccsssdddsdddd',
+    'sssdd.sslllcsssssd.ssddd', '.sdd..ssssssssssdd..sdd.', '.....sssssssssssddd.....', '.....ssssddddsssddd.....', '....sssdd....ssssdd.....',
+    '....sssd......sssdd.....', '...ssssd......ssssdd....', '...ddddd......dddddd....'];
+  const golemB = golemRows.slice(0, 14).concat(['....sssdd....ssssdd.....', '...sssd.......sssdd.....', '...ssssd.......ssssdd...', '...ddddd.......dddddd...']);
+  A.golem = two(sprite(golemRows, gp), sprite(golemB, gp));
+  const sleepRows = golemRows.map(r => r.replace(/c/g, 'd'));
+  A.golemSleep = sprite(sleepRows, gp);
+
+  A.pebble = two(
+    sprite(['.sss.', 'slcss', 'sssds', '.d.d.'], { s: C.s2, l: C.s3, d: C.s1, c: C.w2 }),
+    sprite(['.sss.', 'slcss', 'sssds', 'd...d'], { s: C.s2, l: C.s3, d: C.s1, c: C.w2 }));
+
+  // projectiles and pickups
+  A.water = sprite(['.w.', 'wlw', '.w.'], { w: C.w1, l: C.wh });
+  A.spit = sprite(['.w.', 'wlw', '.w.'], { w: '#6fb3d2', l: C.wh });
+  A.shard = sprite(['l', 'c', 'c'], { l: C.wh, c: C.lil });
+  A.rock = sprite(['.ss.', 'slss', 'sssd', '.dd.'], { s: C.s2, l: C.s3, d: C.s1 });
+  A.orb = sprite(['.g.', 'glg', '.g.'], { g: C.w2, l: C.wh }, false);
+  return A;
+}
+
+// Icons for the skill bar, as data URLs.
+export function skillIcons() {
+  const url = c => c.toDataURL();
+  return {
+    bounce: url(sprite(['...bb...', '..bllb..', '.blllb..', 'bllllbb.', 'bbbbbbbb', '.bbbbbb.'], { b: C.w1, l: C.w2 })),
+    spore: url(sprite(['..rrrr..', '.rwrrwr.', 'rrrrrrrr', 'oooooooo', '..ssss..', '..ssss..', '..s..s..'], { r: C.red, w: C.wh, o: C.red0, s: C.sand })),
+    horn: url(sprite(['s......s', 'ss....ss', '.ss..ss.', '.sssssss', '..sssss.'], { s: C.sand })),
+    wings: url(sprite(['w......', 'ww.....', 'wmw....', 'wmmw...', '.wmmw..', '..wwww.'], { w: '#561723', m: C.mag })),
+    water: url(sprite(['...w...', '..wlw..', '.wwlww.', 'wwwwwww', 'wwwwwww', '.wwwww.'], { w: C.w1, l: C.wh })),
+    crystal: url(sprite(['..c..', '.clc.', '.clc.', 'cclcc', 'clccc', '.ccc.'], { c: C.vio, l: C.lil })),
+    lock: url(sprite(['.sss.', 's...s', 'sssss', 'ssdss', 'sssss'], { s: C.s2, d: C.s0 })),
+    heart: url(sprite(['.rr.rr.', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], { r: C.red, w: C.pk })),
+    half: url(sprite(['.rr.ss.', 'rwrssss', 'rrrssss', '.rrsss.', '..rss..', '...s...'], { r: C.red, w: C.pk, s: C.s1 })),
+    empty: url(sprite(['.ss.ss.', 'sssssss', 'sssssss', '.sssss.', '..sss..', '...s...'], { s: C.s1 }))
+  };
+}

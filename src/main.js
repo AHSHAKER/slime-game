@@ -1,0 +1,127 @@
+// Starts the game: builds the world and art, runs the loop, wires the screens.
+
+import { generateWorld } from './worldgen.js';
+import { buildArt } from './worldart.js';
+import { buildEnemyArt } from './creatureart.js';
+import { Game, VIEW_W, VIEW_H } from './game.js';
+import { Renderer } from './render.js';
+import { Hud } from './hud.js';
+import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch } from './input.js';
+import { unlockAudio, toggleMute } from './audio.js';
+import { Net, openTransport, makeCode } from './net.js';
+import { STAGE_HP } from './skills.js';
+
+const $ = s => document.querySelector(s);
+const seed = Number(new URLSearchParams(location.search).get('seed')) || 1337;
+const world = generateWorld(seed);
+buildArt(seed); buildEnemyArt();
+
+const game = new Game(world);
+const ren = new Renderer(game, $('#game'), $('#ov'));
+const hud = new Hud(game);
+setupTouch(document.body);
+
+let state = 'title', last = performance.now(), transport = null, saveT = 0, progressKey = 'slime-progress-solo';
+
+// Fit the stage to the window, at a whole-number pixel scale when there is room.
+function fit() {
+  const s0 = Math.min(innerWidth / VIEW_W, innerHeight / VIEW_H), s = s0 >= 2 ? Math.floor(s0 * 2) / 2 : s0;
+  const st = $('#stage'); st.style.width = VIEW_W * s + 'px'; st.style.height = VIEW_H * s + 'px';
+  const dpr = Math.min(2, devicePixelRatio || 1); $('#ov').width = Math.round(VIEW_W * s * dpr); $('#ov').height = Math.round(VIEW_H * s * dpr);
+}
+addEventListener('resize', fit); fit();
+
+// ---------- saved name and progress ----------
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage may be off */ } }
+};
+const savedName = store.get('slime-name');
+if (savedName) $('#nick').value = savedName;
+function myName() { const n = $('#nick').value.trim().slice(0, 14) || 'Mochi'; store.set('slime-name', n); return n; }
+function restore(p) {
+  const s = store.get(progressKey);
+  if (!s || !Array.isArray(s.skills)) return;
+  p.stage = Math.min(2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
+  for (const k of p.skills) p.lv[k] = Math.min(5, Math.max(1, p.lv[k] | 0));
+  p.essence = Math.min(100, s.essence | 0); p.bonusHp = Math.min(6, s.bonusHp | 0); p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp;
+  hud.toast('Welcome back! Your slime kept its skills.');
+}
+function save() {
+  const p = game.localPlayers[0]; if (!p) return;
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp });
+}
+
+// ---------- starting ----------
+function begin(bannerSub) {
+  state = 'play'; $('#title').hidden = true;
+  hud.refresh();
+  hud.banner('Sunny meadow', bannerSub || 'Hit an enemy until it is dazed, then eat it');
+}
+function startSolo() {
+  unlockAudio(); if (state !== 'title') return;
+  game.localPlayers[0].name = myName();
+  restore(game.localPlayers[0]);
+  begin();
+}
+async function startOnline(isHost) {
+  unlockAudio(); if (state !== 'title' || !transport) return;
+  let code = isHost ? makeCode() : $('#codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!isHost && code.length !== 4) { $('#netNote').textContent = 'Type the 4-letter room code first.'; $('#codeIn').focus(); return; }
+  $('#netNote').textContent = isHost ? 'Opening a room...' : `Joining room ${code}...`;
+  const p = game.localPlayers[0]; p.name = myName();
+  const net = new Net(game, transport, code, isHost, p.name);
+  try { await net.start(); } catch { $('#netNote').textContent = 'Could not open the room. Try again in a moment.'; return; }
+  progressKey = 'slime-progress-' + code;
+  restore(p);
+  addEventListener('pagehide', () => { save(); net.leave(); });
+  begin(isHost ? `Room ${code}: friends join with this code` : `Joined room ${code}`);
+  if (!isHost) setTimeout(() => { if (net.isHost) hud.toast(`Nobody was hosting ${code}, so you are hosting it now.`); }, 5000);
+}
+$('#startBtn').addEventListener('click', startSolo);
+$('#hostBtn').addEventListener('click', () => startOnline(true));
+$('#joinBtn').addEventListener('click', () => startOnline(false));
+$('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') startOnline(false); });
+$('#resumeBtn').addEventListener('click', () => { state = 'play'; $('#pause').hidden = true; });
+$('#keepBtn').addEventListener('click', () => { $('#win').hidden = true; });
+
+openTransport().then(t => {
+  transport = t;
+  const note = $('#netNote');
+  if (t && t.kind === 'room') { note.innerHTML = 'Online co-op is on: <b>Host</b> to get a room code, or type a friend\'s code.'; }
+  else if (t) { note.textContent = 'Online play needs this page opened on claude.ai. Here, rooms only link tabs of this browser.'; }
+  else { note.textContent = 'Online play is not available in this browser.'; return; }
+  $('#hostBtn').disabled = false; $('#joinBtn').disabled = false;
+});
+
+function loop(now) {
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+  requestAnimationFrame(loop);
+  const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+  if (state === 'title') {
+    if (!typing && (wasPressed('Enter') || wasPressed('Space') || wasPressed('NumpadEnter'))) startSolo();
+    game.t += dt; game.updateFx(dt); game.updateCamera(dt);
+    game.cam.x += Math.sin(game.t * 0.15) * 0.15;
+  } else if (state === 'play' || (state === 'pause' && game.net)) {
+    if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'pause'; $('#pause').hidden = false; }
+    else if (state === 'pause' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'play'; $('#pause').hidden = true; }
+    if (wasPressed('KeyM')) { const m = toggleMute(); hud.toast(m ? 'Sound off (M)' : 'Sound on (M)'); }
+    if (!game.net && game.players.length < 2 && p2JoinPressed()) { game.addPlayer(1); hud.toast('Pip joins! Arrows move, Enter attacks, Right Shift eats, / swaps skill.'); }
+    // online games keep running while paused, so the others aren't frozen; your slime just stands still
+    const inputs = state === 'play' ? game.localPlayers.map((_, i) => readPlayer(i)) : [{}];
+    game.update(dt, inputs);
+    while (game.events.length) hud.handle(game.events.shift());
+    hud.tick(dt);
+    saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }
+  } else if (state === 'pause') {
+    if (wasPressed('Escape') || wasPressed('KeyP')) { state = 'play'; $('#pause').hidden = true; }
+  }
+  ren.draw();
+  endFrame();
+}
+requestAnimationFrame(loop);
+
+// for tests and screenshots
+window.__game = game;
+window.__start = startSolo;
+window.__online = startOnline;
