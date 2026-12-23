@@ -1,1 +1,60 @@
-# slime-game
+# Slime evolution
+
+A co-op pixel art browser game. You are a jelly slime in a top-down 16-bit world.
+Hit enemies until they are dazed, eat them to steal their skills, evolve, open the
+stone gate and beat the golem in its hollow.
+
+![Bridge over the stream](docs/screens/bridge.png)
+![Golem fight](docs/screens/boss.png)
+
+## Play
+
+Open `index.html` through any static web server, for example:
+
+```
+python3 -m http.server 8000
+```
+
+then visit http://localhost:8000. Add `?seed=42` to the address for a different map.
+
+| | Player 1 | Player 2 (same keyboard) |
+|---|---|---|
+| Move | W A S D | Arrows |
+| Use skill | Space | Enter (also joins) |
+| Eat or use | E | Right Shift |
+| Swap skill | Q or 1-6 | / |
+
+Gamepads work for both players. P pauses, M mutes. Phones get an on-screen stick.
+
+## How it plays
+
+- **Eat to steal:** an enemy at low health gets dazed (stars over its head). Eat it to steal its skill. Eating the same kind again levels the skill up, to level 5.
+- **Skills:** Bounce (start), Spore Puff (mushroom), Horn Charge (boar), Bat Wings (bat, also lets you fly over deep water), Water Bullet (frog), Crystal Shards (golem).
+- **Evolve:** eating and essence orbs fill the bar. At full you become a big slime with more hearts, and the gate to the hollow opens. Eating the golem's core makes everyone a crystal slime.
+- **Co-op:** a downed slime turns into a puddle; stand next to it to revive. If everyone is down, you reform at the rebirth crystal, which also heals you.
+- **Golem:** it slams (jump or fly over the shockwave), throws boulders (watch the red marks), and calls pebble minions. Hit it hard while it rests after a slam.
+
+## Code
+
+Plain ES modules, no build step. All art and sound are made in code.
+
+| File | What it does |
+|---|---|
+| `src/core.js` | Palette, random numbers, noise, sprite helpers |
+| `src/worldgen.js` | Builds the map as data, with placement rules (trees only on grass, reeds only at the shore, and so on) |
+| `src/worldart.js` | Draws the ground, animated water and every world object |
+| `src/creatureart.js` | Slimes (drawn pixel by pixel so they squash and grow parts) and enemy sprites |
+| `src/skills.js` | Skill, enemy, spawn and balance tables |
+| `src/game.js` | Game rules: movement, skills, eating, evolving, enemies, the golem |
+| `src/render.js` | Draws a frame: depth sorting, effects, cave lighting, sharp text |
+| `src/hud.js` | Panels, skill bar, minimap, banners |
+| `src/input.js`, `src/audio.js`, `src/main.js` | Controls, sound effects, startup and the game loop |
+
+## Tests
+
+```
+node test/worldgen.test.mjs   # placement rules on 5 maps, every place reachable
+node test/sim.test.mjs        # 3 minutes of random play, then a full boss fight
+```
+
+See `docs/PLAN.md` for what comes next.

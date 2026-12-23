@@ -1,0 +1,58 @@
+// Plays the game without drawing: random inputs for a while, then a scripted
+// boss fight. Fails on any crash, or if the boss can't be beaten and eaten.
+// Run: node test/sim.test.mjs
+import { generateWorld } from '../src/worldgen.js';
+import { Game } from '../src/game.js';
+import { T } from '../src/core.js';
+
+globalThis.setTimeout = (f) => f(); // win message fires at once
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
+const g = new Game(generateWorld(1337));
+g.addPlayer(1);
+let rnd = 7; const r = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+const dt = 1 / 60;
+// 1. wander and fight for 3 minutes of game time
+for (let i = 0; i < 60 * 180; i++) {
+  const inp = [0, 1].map(() => ({ x: Math.sin(i / 90 + r()) , y: Math.cos(i / 130), attack: r() < 0.05, eat: r() < 0.05, next: r() < 0.01, slot: -1 }));
+  g.update(dt, inp);
+  g.events.length = 0;
+  for (const p of g.players) ok(Number.isFinite(p.x) && Number.isFinite(p.y), 'player position broke');
+}
+console.log('after wander:', g.players.map(p => `${p.name} stage ${p.stage} skills ${p.skills.join('/')} ess ${p.essence}`).join(' | '), 'enemies', g.enemies.length);
+// 2. eating gives the skill
+const p = g.players[0];
+p.down = false; p.hp = p.maxHp;
+const e = g.makeEnemy('bat', p.x + 8, p.y); e.maxHp = e.hp; e.hp = 1; e.daze = 5; g.enemies.push(e);
+g.tryEat(p); for (let i = 0; i < 60; i++) g.update(dt, [{}, {}]);
+ok(p.skills.includes('wings'), 'eating a bat should give Bat Wings');
+// 3. evolving opens the gate
+p.essence = 99; g.addEssence(p, 5); for (let i = 0; i < 60 * 4; i++) g.update(dt, [{}, {}]);
+ok(p.stage === 2, 'should evolve to stage 2');
+ok(g.gate.open, 'gate should open after evolving');
+// 4. boss fight: both players walk in and spam skills at the golem
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.down = false; q.hp = q.maxHp; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water']; q.lv = { bounce: 3, spore: 3, horn: 3, wings: 2, water: 3 }; }
+let woke = false, frames = 0;
+while (g.boss.state !== 'final' && frames < 60 * 240) {
+  frames++;
+  const inp = g.players.map(q => {
+    const b = g.boss, a = Math.atan2(b.y - q.y, b.x - q.x), d = Math.hypot(b.x - q.x, b.y - q.y);
+    q.face = { x: Math.cos(a), y: Math.sin(a) };
+    q.sel = q.skills.indexOf(frames % 120 < 60 ? 'water' : 'spore');
+    if (q.down) { q.down = false; q.hp = q.maxHp; } // keep the bots alive; we are testing the boss, not the bots
+    return { x: d > 50 ? Math.cos(a) : 0, y: d > 50 ? Math.sin(a) : 0, attack: frames % 8 === 0 };
+  });
+  g.update(dt, inp); g.events.length = 0;
+  if (g.boss.state !== 'sleep') woke = true;
+}
+ok(woke, 'golem should wake');
+ok(g.boss.state === 'final', `golem should be beaten (hp ${g.boss.hp.toFixed(0)}/${g.boss.maxHp})`);
+console.log('boss beaten after', (frames / 60).toFixed(0), 's');
+// 5. eat the golem
+const b = g.boss; p.x = b.x - 10; p.y = b.y; p.eating = null; p.leap = p.dash = null; p.evolving = 0;
+g.tryEat(p); for (let i = 0; i < 60 * 5; i++) g.update(dt, [{}, {}]);
+ok(g.won, 'eating the golem should clear the zone');
+ok(g.players.every(q => q.stage === 3), 'both players should become crystal slimes');
+ok(p.skills.includes('crystal'), 'should steal Crystal Shards');
+console.log(fails ? `${fails} failures` : 'all play checks pass');
+process.exit(fails ? 1 : 0);

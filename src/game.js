@@ -1,0 +1,663 @@
+// Game state and rules: players, enemies, the boss, skills, eating and evolving.
+// Drawing lives in render.js; this file only changes state.
+
+import { T, rng, clamp, dist, C } from './core.js';
+import { TILE, blocksWalk, ZONE_NAMES } from './worldgen.js';
+import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, STAGE_NAMES } from './skills.js';
+import { ENEMY_ART } from './creatureart.js';
+import { sfx } from './audio.js';
+
+export const VIEW_W = 320, VIEW_H = 180;
+const NAMES = ['Mochi', 'Pip'];
+
+export class Game {
+  constructor(world) {
+    this.world = world;
+    this.R = rng(world.seed + 3);
+    this.t = 0;
+    this.players = [];
+    this.enemies = [];
+    this.shots = [];      // projectiles
+    this.clouds = [];     // spore clouds
+    this.rings = [];      // shockwaves and screeches
+    this.rocks = [];      // thrown boulders
+    this.orbs = [];       // essence orbs
+    this.parts = [];      // particles
+    this.texts = [];      // floating text (drawn on the sharp overlay)
+    this.events = [];     // messages for the HUD: {type, ...}
+    this.shake = 0;
+    this.cam = { x: 0, y: 0 };
+    this.won = false;
+    this.gate = world.objects.find(o => o.kind === 'gate');
+    this.shrine = world.objects.find(o => o.kind === 'shrine');
+    this.zoneMap = new Uint8Array(world.w * world.h);
+    this.zoneKeys = Object.keys(ZONE_NAMES);
+    for (let y = 0; y < world.h; y++) for (let x = 0; x < world.w; x++) this.zoneMap[y * world.w + x] = this.zoneKeys.indexOf(world.zoneAt(x, y));
+    // Grid of solid objects for fast collision checks.
+    this.objGrid = new Map();
+    for (const o of world.objects) if (o.r > 0) {
+      const k = Math.floor(o.x / T) + ',' + Math.floor(o.y / T);
+      if (!this.objGrid.has(k)) this.objGrid.set(k, []);
+      this.objGrid.get(k).push(o);
+    }
+    this.addPlayer(0);
+    this.spawnTimer = 0;
+    this.populate(true);
+    this.boss = this.makeEnemy('golem', world.pois.arena.x * T + 8, world.pois.arena.y * T + 4);
+    this.boss.state = 'sleep';
+    this.enemies.push(this.boss);
+    this.lastZone = [];
+    this.snapCamera();
+  }
+
+  // ---------- players ----------
+  addPlayer(i) {
+    const s = this.shrine, p0 = this.players[0];
+    const p = {
+      id: i, name: NAMES[i], x: p0 ? p0.x + 14 : s.x + (i ? 14 : -14), y: p0 ? p0.y : s.y + 18, r: 6,
+      vx: 0, vy: 0, face: { x: 0, y: 1 }, stage: 1, essence: 0, hp: STAGE_HP[1], maxHp: STAGE_HP[1], bonusHp: 0,
+      skills: ['bounce'], lv: { bounce: 1 }, sel: 0, cd: {}, inv: 0, hop: 0, lift: 0, sq: 0,
+      leap: null, dash: null, eating: null, evolving: 0, down: false, downT: 0, revive: 0, flash: 0,
+      healT: 0, moving: false, parts: {}, wet: false
+    };
+    this.players.push(p);
+    this.events.push({ type: 'join', p });
+    return p;
+  }
+
+  partsFor(p) {
+    const has = k => p.skills.includes(k);
+    return { horns: has('horn'), wings: has('wings'), cap: has('spore') && p.stage < 3, fin: has('water') && p.stage < 3, crystals: p.stage === 3 };
+  }
+  flies(p) { return p.skills.includes('wings') && !p.down; }
+  mul(p, skill) { return (1 + 0.35 * (p.stage - 1)) * (1 + 0.25 * ((p.lv[skill] || 1) - 1)); }
+
+  // ---------- world queries ----------
+  tileAt(x, y) { return this.world.get(Math.floor(x / T), Math.floor(y / T)); }
+  zoneOf(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return this.zoneKeys[this.zoneMap[ty * this.world.w + tx]] || 'meadow'; }
+  solid(x, y, canFly) {
+    const t = this.tileAt(x, y);
+    if (t < 0 || t === TILE.CLIFF) return true;
+    if (t === TILE.DEEP && !canFly) return true;
+    const g = this.gate;
+    if (g && !g.open && Math.abs(x - g.x) < g.w / 2 + 2 && y > g.y - 12 && y < g.y + 2) return true;
+    return false;
+  }
+  // Moves a circle-ish body and returns true if it bumped into something.
+  move(e, dx, dy, canFly, ghost) {
+    let bumped = false;
+    const r = e.r * 0.8;
+    const free = (x, y) => ghost ? !(this.tileAt(x, y) < 0) : !(this.solid(x - r, y, canFly) || this.solid(x + r, y, canFly) || this.solid(x, y - r * 0.6, canFly) || this.solid(x, y + r * 0.4, canFly));
+    if (free(e.x + dx, e.y)) e.x += dx; else bumped = true;
+    if (free(e.x, e.y + dy)) e.y += dy; else bumped = true;
+    if (!ghost) {
+      const tx = Math.floor(e.x / T), ty = Math.floor(e.y / T);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const list = this.objGrid.get((tx + i) + ',' + (ty + j));
+        if (!list) continue;
+        for (const o of list) {
+          const ox = o.x, oy = o.y - 2, d = Math.hypot(e.x - ox, e.y - oy), min = o.r + e.r * 0.6;
+          if (d < min && d > 0.001) { e.x = ox + (e.x - ox) / d * min; e.y = oy + (e.y - oy) / d * min; bumped = true; }
+        }
+      }
+    }
+    e.x = clamp(e.x, 6, this.world.w * T - 6); e.y = clamp(e.y, 8, this.world.h * T - 4);
+    return bumped;
+  }
+
+  // ---------- enemies ----------
+  makeEnemy(type, x, y) {
+    const d = ENEMIES[type];
+    return { type, x, y, hx: x, hy: y, r: d.r, hp: d.hp * (type === 'golem' ? 1 + 0.5 * (this.players.length - 1) : 1), maxHp: 0, vx: 0, vy: 0,
+      face: 1, state: 'idle', t: this.R() * 3, stun: 0, daze: 0, flash: 0, kx: 0, ky: 0, poison: 0, hitBy: new Set(), lift: 0, zone: this.zoneOf(x, y), wobble: this.R() * 6 };
+  }
+  canStand(type, x, y) {
+    const t = this.tileAt(x, y);
+    if (t < 0 || t === TILE.CLIFF || t === TILE.CAVE) return false;
+    if (type === 'bat') return true;
+    if (type === 'frog') return t === TILE.WATER || t === TILE.SAND || t === TILE.DEEP;
+    if (t === TILE.WATER || t === TILE.DEEP || t === TILE.BRIDGE) return false;
+    return !this.solid(x, y, false);
+  }
+  populate(initial) {
+    const counts = {};
+    for (const e of this.enemies) if (e.type !== 'golem' && e.type !== 'pebble') counts[e.zone + e.type] = (counts[e.zone + e.type] || 0) + 1;
+    const W = this.world.w, H = this.world.h;
+    for (const [zone, list] of Object.entries(SPAWNS)) for (const [type, cap] of list) {
+      let have = counts[zone + type] || 0;
+      for (let tries = 0; have < cap && tries < 60; tries++) {
+        const tx = this.R.int(W), ty = this.R.int(H);
+        if (this.zoneKeys[this.zoneMap[ty * W + tx]] !== zone) continue;
+        const x = tx * T + 8, y = ty * T + 10;
+        if (!this.canStand(type, x, y)) continue;
+        const far = this.players.every(p => Math.hypot(p.x - x, p.y - y) > (initial ? 110 : 170));
+        const off = initial || x < this.cam.x - 24 || x > this.cam.x + VIEW_W + 24 || y < this.cam.y - 24 || y > this.cam.y + VIEW_H + 24;
+        if (!far || !off) continue;
+        const e = this.makeEnemy(type, x, y); e.maxHp = e.hp; this.enemies.push(e); have++;
+        if (!initial) break; // trickle back one at a time
+      }
+    }
+    if (this.boss && !this.boss.maxHp) this.boss.maxHp = this.boss.hp;
+  }
+
+  // ---------- main update ----------
+  update(dt, inputs) {
+    this.t += dt;
+    this.shake = Math.max(0, this.shake - dt * 30);
+    if (this.boss.maxHp === 0) this.boss.maxHp = this.boss.hp;
+    this.players.forEach((p, i) => this.updatePlayer(p, inputs[i] || {}, dt));
+    for (const e of this.enemies) this.updateEnemy(e, dt);
+    this.enemies = this.enemies.filter(e => !e.dead);
+    this.updateShots(dt);
+    this.updateFx(dt);
+    this.updateGate(dt);
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) { this.spawnTimer = 2.5; this.populate(false); }
+    this.updateCamera(dt);
+    // zone banners
+    this.players.forEach((p, i) => {
+      const z = this.zoneOf(p.x, p.y);
+      if (z !== this.lastZone[i]) { this.lastZone[i] = z; if (i === 0 || this.players.length === 1) this.events.push({ type: 'zone', zone: z }); }
+    });
+  }
+
+  updatePlayer(p, inp, dt) {
+    p.cd = Object.fromEntries(Object.entries(p.cd).map(([k, v]) => [k, Math.max(0, v - dt)]));
+    p.inv = Math.max(0, p.inv - dt); p.flash = Math.max(0, p.flash - dt);
+    p.parts = this.partsFor(p);
+
+    if (p.down) { this.updateDown(p, dt); return; }
+    if (p.evolving > 0) { p.evolving -= dt; p.sq = Math.sin(this.t * 30) * 0.15; if (this.R() < 0.6) this.burst(p.x, p.y - 8, 1, [C.wh, C.yel, C.w2], 1.4); if (p.evolving <= 0) this.finishEvolve(p); return; }
+
+    // skill selection
+    if (inp.next) { p.sel = (p.sel + 1) % p.skills.length; this.events.push({ type: 'hud' }); }
+    if (inp.slot >= 0 && inp.slot < p.skills.length) { p.sel = inp.slot; this.events.push({ type: 'hud' }); }
+
+    // eating
+    if (p.eating) { this.updateEating(p, dt); return; }
+    if (inp.eat) this.tryEat(p);
+
+    const fly = this.flies(p), tile = this.tileAt(p.x, p.y);
+    p.wet = !fly && tile === TILE.WATER;
+    let speed = 64 + (p.stage - 1) * 6;
+    if (p.wet) speed *= 0.62;
+
+    if (p.dash) {
+      const d = p.dash; d.t += dt;
+      const bumped = this.move(p, d.dx * 250 * dt, d.dy * 250 * dt, fly);
+      if (this.R() < 0.8) this.parts.push({ x: p.x - d.dx * 6 + (this.R() - 0.5) * 6, y: p.y - 2, vx: -d.dx * 20, vy: -10, l: 0.4, c: C.d2, g: 20 });
+      for (const e of this.enemies) if (!d.hit.has(e) && this.alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r + 4) {
+        d.hit.add(e); this.damage(e, 5 * this.mul(p, 'horn'), d.dx * 140, d.dy * 140, p);
+      }
+      p.sq = -0.2;
+      if (d.t > 0.32 || bumped) { p.dash = null; if (bumped) { this.shake = 4; sfx.land(); } }
+      return;
+    }
+    if (p.leap) {
+      const L = p.leap; L.t += dt;
+      const k = Math.min(1, L.t / L.dur);
+      this.move(p, L.dx * 85 * dt, L.dy * 85 * dt, fly);
+      p.lift = Math.sin(k * Math.PI) * 13 + (fly ? 6 : 0); p.sq = k < 0.15 ? 0.2 : -0.15;
+      if (k >= 1) {
+        p.leap = null; p.sq = 0.3;
+        sfx.land(); this.shake = Math.max(this.shake, 2);
+        this.burst(p.x, p.y, 8, [C.d2, C.sand, C.wh], 1.2, 0.3);
+        this.rings.push({ x: p.x, y: p.y, r: 4, max: 20, speed: 120, col: C.wh, dmg: 0, hit: new Set(), from: 'p' });
+        for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 16 + p.stage * 2) {
+          const a = Math.atan2(e.y - p.y, e.x - p.x);
+          this.damage(e, 3 * this.mul(p, 'bounce'), Math.cos(a) * 110, Math.sin(a) * 110, p);
+        }
+      }
+      return;
+    }
+
+    // walking
+    const mv = Math.hypot(inp.x || 0, inp.y || 0) > 0.1;
+    p.moving = mv;
+    if (mv) { p.face = { x: inp.x, y: inp.y }; const l = Math.hypot(p.face.x, p.face.y); p.face.x /= l; p.face.y /= l; }
+    p.vx += ((inp.x || 0) * speed - p.vx) * Math.min(1, dt * 12);
+    p.vy += ((inp.y || 0) * speed - p.vy) * Math.min(1, dt * 12);
+    this.move(p, p.vx * dt, p.vy * dt, fly);
+    if (mv) {
+      const before = p.hop; p.hop += dt * 7.5;
+      if (Math.floor(before / Math.PI) !== Math.floor(p.hop / Math.PI)) { if (p.wet) { this.splash(p.x, p.y); } else if (!fly) this.burst(p.x, p.y, 2, [C.d2, C.g3], 0.5, 0.25); }
+    } else p.hop = 0;
+    const hop = Math.abs(Math.sin(p.hop));
+    p.lift = fly ? 7 + Math.sin(this.t * 3 + p.id) * 2 : hop * 4;
+    p.sq = fly ? Math.sin(this.t * 3) * 0.04 : mv ? (hop < 0.2 ? 0.18 : -0.08) : Math.sin(this.t * 3 + p.id) * 0.05;
+
+    // attack with the selected skill
+    if (inp.attack) this.useSkill(p, p.skills[p.sel]);
+
+    // touching orbs, shrine healing
+    if (Math.hypot(p.x - this.shrine.x, p.y - this.shrine.y) < 34 && p.hp < p.maxHp) {
+      p.healT += dt;
+      if (p.healT > 1.2) { p.healT = 0; p.hp = Math.min(p.maxHp, p.hp + 1); sfx.heal(); this.burst(p.x, p.y - 10, 4, [C.w2, C.wh], 0.8); this.events.push({ type: 'hud' }); }
+    }
+  }
+
+  useSkill(p, k) {
+    if (!k || p.cd[k] > 0) return;
+    p.cd[k] = SKILLS[k].cd;
+    const m = this.mul(p, k), f = p.face;
+    if (k === 'bounce') { p.leap = { t: 0, dur: 0.36, dx: f.x, dy: f.y }; sfx.hop(); }
+    else if (k === 'horn') { p.dash = { t: 0, dx: f.x, dy: f.y, hit: new Set() }; sfx.charge(); }
+    else if (k === 'spore') { this.clouds.push({ x: p.x, y: p.y - 2, r: 28 + p.stage * 3, t: 2.8, max: 2.8, dps: 3.2 * m, owner: p, tick: 0 }); sfx.spore(); this.burst(p.x, p.y - 6, 14, ['#9a7b4f', '#c9b48a', C.g4], 1.6); }
+    else if (k === 'water') { this.shots.push({ x: p.x + f.x * 8, y: p.y - 5 + f.y * 4, vx: f.x * 200, vy: f.y * 200, l: 0.8, dmg: 3 * m, from: 'p', owner: p, img: 'water', hit: new Set() }); sfx.shoot(); }
+    else if (k === 'wings') {
+      this.rings.push({ x: p.x, y: p.y - 6, r: 4, max: 56, speed: 160, col: C.mag, dmg: 1 * m, stun: 1.6, hit: new Set(), from: 'p', owner: p }); sfx.screech();
+    }
+    else if (k === 'crystal') {
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.shots.push({ x: p.x, y: p.y - 6, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, l: 0.6, dmg: 4 * m, from: 'p', owner: p, img: 'shard', pierce: true, hit: new Set(), a }); }
+      sfx.shards(); this.shake = 3;
+    }
+    this.events.push({ type: 'hud' });
+  }
+
+  // ---------- eating ----------
+  edible(e) { return this.alive(e) && !e.eatenBy && (e.daze > 0 || e.hp <= e.maxHp * DAZE_AT) && (e.type !== 'golem' || e.state === 'final'); }
+  tryEat(p) {
+    let best = null, bd = 1e9;
+    for (const e of this.enemies) {
+      if (!this.edible(e)) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r;
+      if (d < p.r + 14 + p.stage * 2 && d < bd) { bd = d; best = e; }
+    }
+    // the chest and sign also answer to the eat/use button
+    if (!best) { this.tryUse(p); return; }
+    best.eatenBy = p;
+    p.eating = { e: best, t: 0, dur: best.type === 'golem' ? 1.8 : 0.8, sx: best.x, sy: best.y };
+    sfx.chomp();
+  }
+  tryUse(p) {
+    for (const o of this.world.objects) {
+      if (Math.hypot(o.x - p.x, o.y - p.y) > 22) continue;
+      if (o.kind === 'chest' && !o.opened) {
+        o.opened = true; sfx.chest();
+        for (const q of this.players) { q.bonusHp += 2; q.maxHp = STAGE_HP[q.stage] + q.bonusHp; q.hp = q.maxHp; }
+        this.text(o.x, o.y - 14, 'Heart crystal! +1 heart for everyone', C.pk, 2.4, true);
+        this.burst(o.x, o.y - 8, 24, [C.pk, C.wh, C.gold], 2);
+        this.events.push({ type: 'hud' });
+        return;
+      }
+      if (o.kind === 'sign') { this.events.push({ type: 'toast', text: 'North: the hollow. Evolve once to open its gate. East: ruins. West: the pond.' }); return; }
+      if (o.kind === 'idol') { this.events.push({ type: 'toast', text: 'An old slime idol. Someone carved: "Eat what you fight. Become what you eat."' }); return; }
+    }
+  }
+  updateEating(p, dt) {
+    const E = p.eating, e = E.e;
+    E.t += dt;
+    const k = Math.min(1, E.t / E.dur);
+    e.x = E.sx + (p.x - E.sx) * Math.min(1, k * 2.2); e.y = E.sy + (p.y - 4 - E.sy) * Math.min(1, k * 2.2);
+    p.sq = Math.sin(E.t * 26) * 0.14; p.big = 1.1 + Math.sin(k * Math.PI) * 0.25;
+    if (this.R() < 0.5) this.parts.push({ x: p.x + (this.R() - 0.5) * 16, y: p.y - 6, vx: 0, vy: -20 - this.R() * 20, l: 0.6, c: p.id ? C.pk : C.w2, g: 0 });
+    if (k >= 1) {
+      p.eating = null; p.big = 1;
+      e.dead = true;
+      this.gain(p, e);
+    }
+  }
+  gain(p, e) {
+    const d = ENEMIES[e.type];
+    p.hp = Math.min(p.maxHp, p.hp + 1);
+    if (d.skill) {
+      if (!p.skills.includes(d.skill)) {
+        p.skills.push(d.skill); p.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b));
+        p.lv[d.skill] = 1; p.sel = p.skills.indexOf(d.skill);
+        this.text(p.x, p.y - 24, 'Skill stolen: ' + SKILLS[d.skill].name, C.gold, 2.6, true);
+        this.events.push({ type: 'newSkill', p, skill: d.skill });
+        sfx.steal();
+      } else if (p.lv[d.skill] < 5) {
+        p.lv[d.skill]++;
+        this.text(p.x, p.y - 24, SKILLS[d.skill].name + ' level ' + p.lv[d.skill], C.gold, 2, true);
+        sfx.levelUp();
+      } else sfx.orb();
+    }
+    this.burst(p.x, p.y - 8, 22, [C.gold, C.wh, p.id ? C.pk : C.w2], 1.6);
+    this.addEssence(p, d.essence);
+    if (e.type === 'golem') this.winZone(p);
+    this.events.push({ type: 'hud' });
+  }
+  addEssence(p, n) {
+    if (n <= 0) return;
+    p.essence = Math.min(EVOLVE_AT, p.essence + n);
+    if (p.stage === 1 && p.essence >= EVOLVE_AT) this.startEvolve(p, 2);
+    this.events.push({ type: 'hud' });
+  }
+  startEvolve(p, stage) {
+    p.evolving = 1.4; p.nextStage = stage; sfx.evolve(); this.shake = 3;
+  }
+  finishEvolve(p) {
+    p.stage = p.nextStage; p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp; p.flash = 0.4;
+    if (p.stage === 3) p.essence = EVOLVE_AT;
+    this.burst(p.x, p.y - 10, 40, [C.wh, C.yel, C.w2, C.lil], 2.4);
+    this.rings.push({ x: p.x, y: p.y - 6, r: 4, max: 70, speed: 140, col: C.yel, dmg: 0, hit: new Set(), from: 'p' });
+    this.events.push({ type: 'evolve', p, name: STAGE_NAMES[p.stage] });
+  }
+  winZone(p) {
+    this.won = true;
+    for (const q of this.players) if (q.stage < 3) { if (q !== p) { if (!q.skills.includes('crystal')) { q.skills.push('crystal'); q.lv.crystal = 1; } } this.startEvolve(q, 3); }
+    setTimeout(() => { sfx.win(); this.events.push({ type: 'win' }); }, 1600);
+  }
+
+  // ---------- combat ----------
+  alive(e) { return !e.dead && !e.eatenBy && !(e.type === 'golem' && e.state === 'sleep'); }
+  damage(e, n, kx, ky, by) {
+    if (!this.alive(e)) return;
+    if (e.type === 'golem') {
+      if (e.state === 'tired') n *= 2;
+      kx *= 0.05; ky *= 0.05;
+    }
+    n = Math.round(n * 10) / 10;
+    e.hp -= n; e.flash = 0.12; e.kx += kx; e.ky += ky;
+    this.text(e.x, e.y - (e.type === 'golem' ? 40 : 14), String(Math.round(n * 10) / 10), C.wh, 0.8);
+    sfx.hit();
+    this.burst(e.x, e.y - 5, 5, [C.wh, C.gold], 1);
+    if (e.type === 'golem') {
+      if (e.hp <= e.maxHp * 0.12 && e.state !== 'final') {
+        e.hp = Math.max(1, e.hp); e.state = 'final'; e.t = 0; this.shake = 8; sfx.slam();
+        this.events.push({ type: 'toast', text: 'The golem is broken. Get close and eat its core!' });
+      }
+      if (e.state === 'final') e.hp = Math.max(1, e.hp);
+      return;
+    }
+    if (e.hp <= 0) {
+      if (e.daze > 0 || e.hp < -2) this.kill(e, by);
+      else { e.hp = 0.5; this.dazeIt(e); }
+    } else if (e.hp <= e.maxHp * DAZE_AT && e.daze <= 0) this.dazeIt(e);
+  }
+  dazeIt(e) { e.daze = 5; e.state = 'dazed'; }
+  kill(e, by) {
+    e.dead = true;
+    this.burst(e.x, e.y - 5, 14, [C.wh, C.s3, C.gold], 1.6);
+    const n = Math.max(1, Math.round(ENEMIES[e.type].essence / 4));
+    for (let i = 0; i < Math.min(4, n); i++) this.orbs.push({ x: e.x, y: e.y - 4, vx: (this.R() - 0.5) * 60, vy: (this.R() - 0.5) * 60, v: n / Math.min(4, n), t: 0 });
+  }
+  hurtPlayer(p, n, fromX, fromY) {
+    if (p.inv > 0 || p.down || p.evolving > 0 || p.eating) return;
+    p.hp -= n; p.inv = 1.1; p.flash = 0.15;
+    const a = Math.atan2(p.y - fromY, p.x - fromX);
+    this.move(p, Math.cos(a) * 10, Math.sin(a) * 10, this.flies(p));
+    this.shake = Math.max(this.shake, 3); sfx.hurt();
+    this.burst(p.x, p.y - 6, 8, [C.red, C.wh], 1.2);
+    if (p.hp <= 0) { p.hp = 0; p.down = true; p.downT = 0; p.leap = p.dash = null; sfx.down(); this.events.push({ type: 'down', p }); }
+    this.events.push({ type: 'hud' });
+  }
+  updateDown(p, dt) {
+    p.downT += dt;
+    p.lift = 0; p.sq = 0;
+    const helper = this.players.find(q => q !== p && !q.down && Math.hypot(q.x - p.x, q.y - p.y) < 24);
+    if (helper) { p.revive += dt; if (this.R() < 0.4) this.burst(p.x, p.y - 4, 1, [C.wh, C.w2], 0.6); }
+    else p.revive = Math.max(0, p.revive - dt);
+    if (p.revive > 1.6) { p.down = false; p.revive = 0; p.hp = Math.ceil(p.maxHp / 2); p.inv = 2; sfx.heal(); this.text(p.x, p.y - 18, 'Revived!', C.g4, 1.5, true); this.events.push({ type: 'hud' }); }
+    if (this.players.every(q => q.down) && p.downT > 2.4) {
+      for (const q of this.players) {
+        q.down = false; q.hp = q.maxHp; q.inv = 2; q.x = this.shrine.x + (q.id ? 14 : -14); q.y = this.shrine.y + 18;
+        if (q.stage === 1) q.essence = Math.floor(q.essence * 0.75);
+      }
+      this.events.push({ type: 'toast', text: 'Your slimes reform at the rebirth crystal.' }); this.events.push({ type: 'hud' });
+      this.snapCamera();
+    }
+  }
+
+  nearestPlayer(e, range = 1e9) {
+    let best = null, bd = range;
+    for (const p of this.players) { if (p.down) continue; const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < bd) { bd = d; best = p; } }
+    return best;
+  }
+
+  updateEnemy(e, dt) {
+    if (!e.maxHp) e.maxHp = e.hp;
+    if (e.eatenBy) { e.flash = 0; return; }
+    e.t += dt; e.flash = Math.max(0, e.flash - dt);
+    // knockback
+    if (Math.abs(e.kx) + Math.abs(e.ky) > 1) {
+      const fly = ENEMIES[e.type].flies, swim = ENEMIES[e.type].swims;
+      this.move(e, e.kx * dt, e.ky * dt, fly || swim, fly);
+      e.kx *= Math.pow(0.002, dt); e.ky *= Math.pow(0.002, dt);
+    }
+    if (e.type === 'golem') { this.updateGolem(e, dt); return; }
+    if (e.stun > 0) { e.stun -= dt; return; }
+    if (e.daze > 0) {
+      e.daze -= dt;
+      if (e.daze <= 0) { e.hp = Math.max(e.hp, e.maxHp * 0.5); e.state = 'idle'; }
+      return;
+    }
+    const D = ENEMIES[e.type], target = this.nearestPlayer(e, e.type === 'boar' ? 110 : 90);
+    const fly = !!D.flies, swim = !!D.swims;
+    let mx = 0, my = 0;
+
+    if (e.type === 'mushroom') {
+      if (target) { const a = Math.atan2(target.y - e.y, target.x - e.x); mx = Math.cos(a); my = Math.sin(a); }
+      else { mx = Math.cos(e.t * 0.5 + e.wobble) * 0.4; my = Math.sin(e.t * 0.37 + e.wobble) * 0.4; }
+      e.lift = Math.abs(Math.sin(e.t * 5)) * 2;
+    } else if (e.type === 'boar') {
+      if (e.state === 'windup') {
+        e.lift = 0; e.shakeX = Math.sin(e.t * 60);
+        if (e.t > 0.6) { e.state = 'charge'; e.t = 0; sfx.charge(); }
+      } else if (e.state === 'charge') {
+        const bumped = this.move(e, e.cdx * 150 * dt, e.cdy * 150 * dt, false);
+        if (this.R() < 0.6) this.parts.push({ x: e.x, y: e.y, vx: -e.cdx * 20, vy: -12, l: 0.4, c: C.d2, g: 20 });
+        if (bumped) { e.state = 'idle'; e.stun = 1.4; this.shake = 2; this.text(e.x, e.y - 14, 'Bonk!', C.yel, 0.9); }
+        else if (e.t > 0.8) { e.state = 'idle'; e.t = 0; }
+        this.contact(e, 2);
+        return;
+      } else if (target && Math.hypot(target.x - e.x, target.y - e.y) < 85 && e.t > 2) {
+        e.state = 'windup'; e.t = 0; const a = Math.atan2(target.y - e.y, target.x - e.x); e.cdx = Math.cos(a); e.cdy = Math.sin(a); e.face = e.cdx > 0 ? 1 : -1;
+        return;
+      } else if (target) { const a = Math.atan2(target.y - e.y, target.x - e.x); mx = Math.cos(a) * 0.6; my = Math.sin(a) * 0.6; }
+      else { const a = Math.sin(e.t * 0.3 + e.wobble) * 3; mx = Math.cos(a) * 0.3; my = Math.sin(a) * 0.3; }
+    } else if (e.type === 'bat') {
+      e.lift = 12 + Math.sin(e.t * 3) * 3;
+      if (target) { const a = Math.atan2(target.y - e.y, target.x - e.x) + Math.sin(e.t * 2.5) * 0.9; mx = Math.cos(a); my = Math.sin(a); if (Math.hypot(target.x - e.x, target.y - e.y) < 30) e.lift = 4; }
+      else { mx = Math.cos(e.t * 0.9 + e.wobble); my = Math.sin(e.t * 1.3 + e.wobble); const dx = e.hx - e.x, dy = e.hy - e.y; if (Math.hypot(dx, dy) > 60) { mx = dx; my = dy; const l = Math.hypot(mx, my); mx /= l; my /= l; } }
+    } else if (e.type === 'frog') {
+      e.lift = e.hopT > 0 ? Math.sin((0.4 - e.hopT) / 0.4 * Math.PI) * 6 : 0;
+      if (e.hopT > 0) { e.hopT -= dt; mx = e.hdx; my = e.hdy; }
+      else if (e.t > 1.4 + (e.wobble % 1)) {
+        e.t = 0;
+        if (target && Math.hypot(target.x - e.x, target.y - e.y) < 110) {
+          const a = Math.atan2(target.y - 4 - e.y, target.x - e.x);
+          this.shots.push({ x: e.x, y: e.y - 5, vx: Math.cos(a) * 95, vy: Math.sin(a) * 95, l: 1.4, dmg: 1, from: 'e', img: 'spit', hit: new Set() });
+          e.face = Math.cos(a) > 0 ? 1 : -1; sfx.shoot();
+        } else { const a = this.R() * 6.28; e.hdx = Math.cos(a) * 1.6; e.hdy = Math.sin(a) * 1.6; e.hopT = 0.4; }
+      }
+    } else if (e.type === 'pebble') {
+      if (target) { const a = Math.atan2(target.y - e.y, target.x - e.x); mx = Math.cos(a); my = Math.sin(a); }
+      e.lift = Math.abs(Math.sin(e.t * 9)) * 2;
+    }
+    if (mx || my) {
+      e.face = mx > 0.05 ? 1 : mx < -0.05 ? -1 : e.face;
+      // stay near home, and frogs stay near water
+      const nx = e.x + mx * D.speed * dt, ny = e.y + my * D.speed * dt;
+      if (e.type === 'frog' && !this.canStand('frog', nx, ny)) { e.hopT = 0; }
+      else this.move(e, mx * D.speed * dt, my * D.speed * dt, fly || swim, fly);
+    }
+    this.contact(e, D.dmg);
+  }
+  contact(e, dmg) {
+    for (const p of this.players) if (!p.down && Math.hypot(p.x - e.x, p.y - e.y) < p.r + e.r - 1 && (e.lift || 0) < 10) {
+      if (p.leap && p.lift > 6) continue; // jumping over things is safe
+      this.hurtPlayer(p, dmg, e.x, e.y);
+    }
+  }
+
+  // ---------- the stone golem ----------
+  updateGolem(e, dt) {
+    const arenaY = 9.6 * T;
+    if (e.state === 'sleep') {
+      if (this.players.some(p => !p.down && p.y < arenaY && Math.abs(p.x - e.x) < 15 * T)) {
+        e.state = 'wake'; e.t = 0; sfx.roar(); this.shake = 6; this.events.push({ type: 'boss', on: true });
+      }
+      return;
+    }
+    if (e.state === 'final') { e.shakeX = Math.sin(this.t * 30) * 0.5; return; }
+    if (this.players.every(p => p.down || p.y > arenaY + 3 * T)) { // everyone left: heal up and nap
+      if (e.state !== 'wake') { e.state = 'walk'; e.hp = Math.min(e.maxHp, e.hp + dt * 4); }
+    }
+    const target = this.nearestPlayer(e);
+    e.shakeX = 0;
+    if (e.state === 'wake') { e.shakeX = Math.sin(e.t * 40) * 1; if (e.t > 1.3) { e.state = 'walk'; e.t = 0; e.attacks = 0; } return; }
+    if (e.state === 'walk') {
+      if (target) {
+        const a = Math.atan2(target.y - e.y, target.x - e.x);
+        this.move(e, Math.cos(a) * 24 * dt, Math.sin(a) * 24 * dt, false);
+        e.face = Math.cos(a) > 0 ? 1 : -1;
+        if (Math.floor(e.t * 2.4) !== Math.floor((e.t - dt) * 2.4)) { this.shake = Math.max(this.shake, 1); }
+      }
+      e.y = Math.min(e.y, 8.8 * T);
+      this.contact(e, 2);
+      if (e.t > 2.2 && target) {
+        e.t = 0; e.attacks = (e.attacks || 0) + 1;
+        const d = Math.hypot(target.x - e.x, target.y - e.y);
+        if (e.hp < e.maxHp * 0.55 && e.attacks % 3 === 0) e.state = 'summon';
+        else e.state = d < 75 ? 'windup' : 'throw';
+      }
+      return;
+    }
+    if (e.state === 'windup') { e.shakeX = Math.sin(e.t * 50) * 1.2; e.lift = Math.min(6, e.t * 8); if (e.t > 0.85) { e.state = 'slam'; e.t = 0; } return; }
+    if (e.state === 'slam') {
+      e.lift = 0; sfx.slam(); this.shake = 9;
+      this.rings.push({ x: e.x, y: e.y, r: 8, max: 95, speed: 105, col: C.d2, dmg: 3, hit: new Set(), from: 'e', ground: true });
+      this.burst(e.x, e.y, 30, [C.d1, C.d2, C.s2], 2.2, 0.5);
+      e.state = 'tired'; e.t = 0; return;
+    }
+    if (e.state === 'tired') { if (e.t > 1.8) { e.state = 'walk'; e.t = 0; } return; }
+    if (e.state === 'throw') {
+      e.shakeX = Math.sin(e.t * 30) * 0.6;
+      if (e.t > 0.5) {
+        for (let i = 0; i < 3 + this.players.length; i++) {
+          const p = target || e, ox = i === 0 ? 0 : (this.R() - 0.5) * 70, oy = i === 0 ? 0 : (this.R() - 0.5) * 40;
+          this.rocks.push({ sx: e.x, sy: e.y - 40, tx: p.x + ox, ty: Math.min(p.y + oy, 9 * T), t: -i * 0.18, dur: 1.0 });
+        }
+        sfx.charge(); e.state = 'walk'; e.t = -0.6;
+      }
+      return;
+    }
+    if (e.state === 'summon') {
+      e.shakeX = Math.sin(e.t * 40);
+      if (e.t > 0.8) {
+        for (let i = 0; i < 2 + this.players.length; i++) {
+          const a = this.R() * 6.28, x = e.x + Math.cos(a) * 26, y = e.y + Math.sin(a) * 14;
+          if (this.solid(x, y)) continue;
+          const pb = this.makeEnemy('pebble', x, y); pb.maxHp = pb.hp; this.enemies.push(pb);
+          this.burst(x, y, 8, [C.s2, C.s3], 1.2);
+        }
+        e.state = 'walk'; e.t = 0;
+      }
+    }
+  }
+
+  // ---------- projectiles, clouds, rings ----------
+  updateShots(dt) {
+    for (const s of this.shots) {
+      s.l -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (this.solid(s.x, s.y + 4, true) && s.img !== 'shard') { s.l = 0; this.burst(s.x, s.y, 5, s.img === 'water' || s.img === 'spit' ? [C.w2, C.wh] : [C.lil], 1); continue; }
+      if (s.from === 'p') {
+        for (const e of this.enemies) if (this.alive(e) && !s.hit.has(e) && Math.hypot(e.x - s.x, e.y - 5 - s.y) < e.r + 4) {
+          s.hit.add(e); this.damage(e, s.dmg, s.vx * 0.4, s.vy * 0.4, s.owner);
+          if (!s.pierce) { s.l = 0; this.splash(s.x, s.y + 4, true); break; }
+        }
+      } else {
+        for (const p of this.players) if (!p.down && Math.hypot(p.x - s.x, p.y - 5 - s.y) < p.r + 3) { this.hurtPlayer(p, s.dmg, s.x - s.vx, s.y - s.vy); s.l = 0; this.splash(s.x, s.y + 4, true); break; }
+      }
+    }
+    this.shots = this.shots.filter(s => s.l > 0);
+
+    for (const c of this.clouds) {
+      c.t -= dt; c.tick -= dt;
+      if (this.R() < 0.5) this.parts.push({ x: c.x + (this.R() - 0.5) * c.r * 1.6, y: c.y + (this.R() - 0.5) * c.r, vx: 0, vy: -6, l: 0.8, c: this.R() < 0.5 ? '#9a7b4f' : C.g4, g: 0 });
+      if (c.tick <= 0) {
+        c.tick = 0.4;
+        for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - c.x, (e.y - c.y) * 1.4) < c.r) { this.damage(e, c.dps * 0.4, 0, 0, c.owner); e.poison = 0.5; }
+      }
+    }
+    this.clouds = this.clouds.filter(c => c.t > 0);
+
+    for (const r of this.rings) {
+      r.r += r.speed * dt;
+      if (r.from === 'p' && (r.dmg || r.stun)) {
+        for (const e of this.enemies) if (this.alive(e) && !r.hit.has(e) && Math.abs(Math.hypot(e.x - r.x, e.y - r.y) - r.r) < 8) {
+          r.hit.add(e); if (r.stun && e.type !== 'golem') e.stun = r.stun; if (r.dmg) this.damage(e, r.dmg, 0, 0, r.owner);
+        }
+      } else if (r.from === 'e') {
+        for (const p of this.players) if (!r.hit.has(p) && !p.down && Math.abs(Math.hypot(p.x - r.x, (p.y - r.y) * 1.3) - r.r) < 7) {
+          r.hit.add(p);
+          if (p.lift < 6) this.hurtPlayer(p, r.dmg, r.x, r.y); // jump or fly over the shockwave
+        }
+      }
+    }
+    this.rings = this.rings.filter(r => r.r < r.max);
+
+    for (const k of this.rocks) {
+      k.t += dt;
+      if (k.t >= k.dur && !k.done) {
+        k.done = true; sfx.land(); this.shake = Math.max(this.shake, 3);
+        this.burst(k.tx, k.ty, 12, [C.s2, C.s3, C.d2], 1.6, 0.4);
+        for (const p of this.players) if (!p.down && Math.hypot(p.x - k.tx, p.y - k.ty) < 15) this.hurtPlayer(p, 2, k.tx, k.ty);
+      }
+    }
+    this.rocks = this.rocks.filter(k => !k.done);
+
+    for (const o of this.orbs) {
+      o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.vx *= Math.pow(0.05, dt); o.vy *= Math.pow(0.05, dt);
+      if (o.t < 0.3) continue;
+      const p = this.nearestPlayer(o, 46);
+      if (p) {
+        const a = Math.atan2(p.y - 5 - o.y, p.x - o.x); o.vx += Math.cos(a) * 500 * dt; o.vy += Math.sin(a) * 500 * dt;
+        if (Math.hypot(p.x - o.x, p.y - 5 - o.y) < 8) { o.gone = true; sfx.orb(); this.addEssence(p, o.v); }
+      }
+      if (o.t > 14) o.gone = true;
+    }
+    this.orbs = this.orbs.filter(o => !o.gone);
+  }
+
+  updateGate(dt) {
+    const g = this.gate;
+    if (!g.open && this.players.some(p => p.stage >= 2)) {
+      g.opening = true;
+    }
+    if (g.opening && !g.open) {
+      if (!g.lift) { sfx.gate(); this.events.push({ type: 'toast', text: 'Far to the north, the stone gate rumbles open.' }); }
+      g.lift = (g.lift || 0) + dt * 14; this.shake = Math.max(this.shake, 1);
+      if (Math.random() < 0.3) this.burst(g.x + (Math.random() - 0.5) * g.w, g.y, 1, [C.s3, C.d2], 0.8);
+      if (g.lift >= 26) { g.lift = 26; g.open = true; }
+    }
+  }
+
+  // ---------- particles and floating text ----------
+  burst(x, y, n, cols, spd = 1, grav = 0) {
+    for (let i = 0; i < n; i++) { const a = this.R() * 6.28, v = (20 + this.R() * 40) * spd; this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 10 * spd, l: 0.3 + this.R() * 0.5, c: cols[i % cols.length], g: grav ? 160 : 0 }); }
+  }
+  splash(x, y, quiet) { if (!quiet) sfx.splash(); for (let i = 0; i < 6; i++) this.parts.push({ x: x + (this.R() - 0.5) * 8, y, vx: (this.R() - 0.5) * 40, vy: -30 - this.R() * 30, l: 0.45, c: i % 2 ? C.wh : C.w2, g: 160 }); }
+  text(x, y, s, col, dur = 1, big = false) { this.texts.push({ x, y, s, col, t: 0, dur, big }); }
+  updateFx(dt) {
+    for (const q of this.parts) { q.l -= dt; q.vy += (q.g || 0) * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= Math.pow(0.1, dt); if (!q.g) q.vy *= Math.pow(0.1, dt); }
+    this.parts = this.parts.filter(q => q.l > 0);
+    if (this.parts.length > 600) this.parts.splice(0, this.parts.length - 600);
+    for (const s of this.texts) s.t += dt;
+    this.texts = this.texts.filter(s => s.t < s.dur);
+  }
+
+  // ---------- camera ----------
+  focus() {
+    const ps = this.players.filter(p => !p.down);
+    const list = ps.length ? ps : this.players;
+    return { x: list.reduce((a, p) => a + p.x, 0) / list.length, y: list.reduce((a, p) => a + p.y, 0) / list.length };
+  }
+  snapCamera() { const f = this.focus(); this.cam.x = f.x - VIEW_W / 2; this.cam.y = f.y - VIEW_H / 2; this.clampCam(); }
+  clampCam() { this.cam.x = clamp(this.cam.x, 0, this.world.w * T - VIEW_W); this.cam.y = clamp(this.cam.y, 0, this.world.h * T - VIEW_H); }
+  updateCamera(dt) {
+    const f = this.focus();
+    this.cam.x += (f.x - VIEW_W / 2 - this.cam.x) * Math.min(1, dt * 5);
+    this.cam.y += (f.y - VIEW_H / 2 - this.cam.y) * Math.min(1, dt * 5);
+    this.clampCam();
+    // two players on one screen: keep both inside the view
+    if (this.players.length > 1) for (const p of this.players) {
+      p.x = clamp(p.x, this.cam.x + 8, this.cam.x + VIEW_W - 8);
+      p.y = clamp(p.y, this.cam.y + 14, this.cam.y + VIEW_H - 4);
+    }
+  }
+
+  spriteFor(e) { return ENEMY_ART[e.type]; }
+}
