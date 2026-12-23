@@ -4,7 +4,34 @@
 import { C, T, mk, px, rng, noise2, sprite, BAYER } from './core.js';
 import { TILE, isWater } from './worldgen.js';
 
-const { DEEP, WATER, SAND, GRASS, PATH, STONE, CLIFF, CAVE, FOREST, BRIDGE } = TILE;
+const { DEEP, WATER, SAND, GRASS, PATH, STONE, CLIFF, CAVE, FOREST, BRIDGE, ICE } = TILE;
+
+// Frostfen is the same art with a winter palette swap, like old consoles did.
+const FROST = {
+  '#193c3e': '#3a5a7a', '#265c42': '#8aa8c4', '#3e8948': '#dce9f3', '#63c74d': '#ffffff', '#9cc94a': '#eef6ff', '#47924e': '#e6f0f7', '#377f43': '#cddde9',
+  '#56a845': '#c4dbee', '#4f7a3a': '#a9cde8', '#3d6b2f': '#5f84a6', '#6a9a3a': '#b9d3e8', '#1e4d3a': '#2f5170',
+  '#733e39': '#6d7f94', '#b86f50': '#9aa9ba', '#e4a672': '#c3d0dc', '#3e2731': '#2c3a52', '#ead4aa': '#d4ecfb', '#d9b98a': '#a9d2ee',
+  '#3a4466': '#4d75a3', '#5a6988': '#7fa6cf', '#8b9bb4': '#b7d6f2', '#2a2236': '#1d2a45'
+};
+const KEEP = new Set(['#181425', '#ffffff', '#e43b44', '#9e2835', '#f6757a', '#fee761', '#feae34', '#f77622', '#b59cf5', '#7b4fd0', '#124e89', '#0099db', '#2ce8f5', '#b55088', '#68386c', '#262b44', '#c0cbdc']);
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const key = h => { const [r, g, b] = rgb(h); return (r << 16) | (g << 8) | b; };
+const FROST_RGB = new Map(Object.entries(FROST).map(([a, b]) => [key(a), rgb(b)]));
+const KEEP_KEYS = new Set([...KEEP].map(key));
+export function recolor(cv) {
+  const g = cv.getContext('2d'), img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2], m = FROST_RGB.get(k);
+    if (m) { d[i] = m[0]; d[i + 1] = m[1]; d[i + 2] = m[2]; }
+    else if (!KEEP_KEYS.has(k)) { const L = d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15; d[i] = Math.min(255, L * 0.82); d[i + 1] = Math.min(255, L * 0.95); d[i + 2] = Math.min(255, L * 1.2 + 20); }
+  }
+  g.putImageData(img, 0, 0);
+  return cv;
+}
+// Colours drawn straight into objects (grass tufts, reeds, moss) per theme.
+let K = C;
+const KF = { ...C, g0: '#3a5a7a', g1: '#8aa8c4', g2: '#dce9f3', g3: '#ffffff', g4: '#eef6ff', moss: '#a9cde8' };
 
 // ---------- ground layer (drawn once) ----------
 export function renderGround(world) {
@@ -24,7 +51,7 @@ export function renderGround(world) {
     else if (t === CLIFF) drawCliff(g, ox, oy, R, nb, tx, ty);
     else if (t === CAVE) drawCave(g, ox, oy, R, nb);
     else if (t === BRIDGE) drawBridge(g, ox, oy, nb);
-    else if (isWater(t)) px(g, C.w0, ox, oy, T, T);
+    else if (isWater(t) || t === ICE) px(g, C.w0, ox, oy, T, T);
 
     // Soft blending: grass blades creep onto neighbouring sand, path and stone.
     if (t === SAND || t === PATH || t === STONE) {
@@ -43,7 +70,20 @@ export function renderGround(world) {
     // Cliff faces cast a shadow on the tile below them.
     if (t !== CLIFF && nb(0, -1) === CLIFF) { g.globalAlpha = 0.35; px(g, C.ink, ox, oy, T, 3); g.globalAlpha = 0.18; px(g, C.ink, ox, oy + 3, T, 2); g.globalAlpha = 1; }
   }
+  if (world.theme === 'frost') {
+    recolor(cv);
+    for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) if (get(tx, ty) === ICE) drawIce(g, tx * T, ty * T, R, (i, j) => get(tx + i, ty + j));
+  }
   return cv;
+}
+
+// Frozen lake: pale ice with cracks and a few shiny streaks.
+function drawIce(g, ox, oy, R, nb) {
+  px(g, '#bfe3fb', ox, oy, T, T);
+  for (let k = 0; k < 6; k++) px(g, '#d9f0ff', ox + Math.floor(R() * T), oy + Math.floor(R() * T), 2, 1);
+  if (R() < 0.6) { let x = ox + Math.floor(R() * T), y = oy + Math.floor(R() * T); for (let k = 0; k < 7; k++) { px(g, '#8ec5ec', x, y); x += R() < 0.5 ? 1 : -1; y += R() < 0.6 ? 1 : 0; if (x < ox || x >= ox + T || y >= oy + T) break; } }
+  if (R() < 0.25) { const a = ox + 3 + Math.floor(R() * 8), b = oy + 3 + Math.floor(R() * 8); for (let k = 0; k < 4; k++) px(g, '#ffffff', a + k, b - k); }
+  for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (nb(i, j) === TILE.WATER) { px(g, '#ffffff', ox + (i > 0 ? T - 1 : 0), oy + (j > 0 ? T - 1 : 0), i ? 1 : T, j ? 1 : T); }
 }
 
 function drawGrass(g, ox, oy, R, flowers, sh) {
@@ -176,6 +216,18 @@ export function drawWater(g, world, x0, y0, x1, y1, camX, camY, t) {
 
 // ---------- object sprites ----------
 const ART = {};
+const ART_BY_THEME = {};
+export function setTheme(theme) {
+  K = theme === 'frost' ? KF : C;
+  if (!ART_BY_THEME[theme]) {
+    const base = ART_BY_THEME.green, out = {};
+    for (const [k, v] of Object.entries(base)) out[k] = Array.isArray(v) ? v.map(c => recolor(copy(c))) : recolor(copy(v));
+    ART_BY_THEME[theme] = out;
+  }
+  for (const k of Object.keys(ART)) delete ART[k];
+  Object.assign(ART, ART_BY_THEME[theme]);
+}
+const copy = c => { const d = mk(c.width, c.height); d.getContext('2d').drawImage(c, 0, 0); return d; };
 export function buildArt(seed) {
   const R = rng(seed + 99);
   const tree = (variant) => {
@@ -229,6 +281,7 @@ export function buildArt(seed) {
   ART.crystal = [sprite(['..c..', '.clc.', '.clc.', 'cclcc', 'ccccd', '.ddd.'], { c: '#0099db', l: C.w2, d: C.w0 }), sprite(['.c...v.', 'clc.vlv', 'clc.vlv', 'cclvvlv', 'ddddddd'], { c: C.vio, l: C.lil, v: '#5b3ab0', d: C.s0 })];
   ART.torch = [0, 1, 2].map(f => sprite([f === 0 ? '.y.' : f === 1 ? '..y' : 'y..', 'yoy', 'oro', '.r.', 'sss', '.d.', '.d.', '.d.', '.d.'], { y: C.yel, o: C.gold, r: C.org, s: C.s2, d: C.d0 }));
   ART.heart = sprite(['.rr.rr.', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], { r: C.red, w: C.pk });
+  ART_BY_THEME.green = { ...ART };
   return ART;
 }
 
@@ -262,22 +315,22 @@ export function drawObject(g, o, x, y, t, world) {
     case 'torch': g.drawImage(a.torch[Math.floor(t * 8 + x) % 3], Math.round(x - 2), Math.round(y - 10)); break;
     case 'tuft': {
       const s = Math.sin(t * 2 + o.ph) > 0.4 ? 1 : 0;
-      const col = [C.g3, C.g4, C.g3][o.v];
-      px(g, C.g1, Math.round(x - 2), Math.round(y - 1), 5, 1);
+      const col = [K.g3, K.g4, K.g3][o.v];
+      px(g, K.g1, Math.round(x - 2), Math.round(y - 1), 5, 1);
       px(g, col, Math.round(x - 2), Math.round(y - 3), 1, 2); px(g, col, Math.round(x + s), Math.round(y - 5), 1, 4); px(g, col, Math.round(x + 2 + s), Math.round(y - 3), 1, 2);
       if (o.v === 2) px(g, C.yel, Math.round(x + s), Math.round(y - 6));
       break;
     }
     case 'reeds': {
       const s = Math.round(Math.sin(t * 1.6 + x * 0.3));
-      for (const [dx, hh] of [[-2, 7], [0, 10], [2, 8]]) { px(g, C.g1, Math.round(x + dx), Math.round(y - hh + 2), 1, hh - 2); px(g, C.g2, Math.round(x + dx + (hh > 8 ? s : 0)), Math.round(y - hh), 1, 3); }
+      for (const [dx, hh] of [[-2, 7], [0, 10], [2, 8]]) { px(g, K.g1, Math.round(x + dx), Math.round(y - hh + 2), 1, hh - 2); px(g, K.g2, Math.round(x + dx + (hh > 8 ? s : 0)), Math.round(y - hh), 1, 3); }
       if (o.v) { px(g, C.d0, Math.round(x + s), Math.round(y - 13), 2, 4); px(g, C.d1, Math.round(x + s), Math.round(y - 13), 1, 3); }
       break;
     }
     case 'lily': {
       const bob = Math.round(Math.sin(t * 1.2 + x) * 0.6);
-      g.fillStyle = C.g1; g.beginPath(); g.ellipse(x, y + bob, 6, 3.5, 0, 0.5, 6.0); g.lineTo(x, y + bob); g.fill();
-      g.fillStyle = C.g3; g.beginPath(); g.ellipse(x - 1, y - 1 + bob, 4, 2, 0, 0.6, 5.9); g.lineTo(x - 1, y - 1 + bob); g.fill();
+      g.fillStyle = K.g1; g.beginPath(); g.ellipse(x, y + bob, 6, 3.5, 0, 0.5, 6.0); g.lineTo(x, y + bob); g.fill();
+      g.fillStyle = K.g3; g.beginPath(); g.ellipse(x - 1, y - 1 + bob, 4, 2, 0, 0.6, 5.9); g.lineTo(x - 1, y - 1 + bob); g.fill();
       if (o.flower) { px(g, C.pk, Math.round(x + 1), Math.round(y - 3 + bob), 3, 2); px(g, C.wh, Math.round(x + 2), Math.round(y - 4 + bob)); }
       break;
     }
@@ -288,15 +341,15 @@ export function drawObject(g, o, x, y, t, world) {
       for (let k = top + 5; k < y - 3; k += 6) px(g, C.s1, X + 1, k, 12, 1);
       px(g, C.ink, X - 1, y - 4, 16, 4); px(g, C.s1, X, y - 3, 14, 2);
       px(g, C.ink, X + 2, top - 1, 5, 2); px(g, C.s3, X + 3, top, 3, 1);
-      px(g, C.moss, X + 2, top + 2, 4, 2); px(g, C.moss, X + 9, top + 6, 2, 3); px(g, C.g3, X + 3, top + 2);
-      if (h > 22) { px(g, C.g1, X + 11, top + 3, 1, 9); px(g, C.g2, X + 12, top + 5, 1, 2); } // ivy
+      px(g, K.moss, X + 2, top + 2, 4, 2); px(g, K.moss, X + 9, top + 6, 2, 3); px(g, K.g3, X + 3, top + 2);
+      if (h > 22) { px(g, K.g1, X + 11, top + 3, 1, 9); px(g, K.g2, X + 12, top + 5, 1, 2); } // ivy
       break;
     }
     case 'wall': {
       const X = Math.round(x - 8), hgt = o.broken ? 8 : 14, top = Math.round(y - hgt);
       px(g, C.ink, X, top, 16, hgt); px(g, C.s2, X, top + 1, 16, hgt - 2);
       for (let r = 0; r < hgt - 2; r += 4) for (let c = (r / 4) % 2 ? 0 : 4; c < 16; c += 8) { px(g, C.s1, X + c, top + 1 + r, 1, 4); px(g, C.s3, X + c + 1, top + 1 + r, 6, 1); }
-      px(g, C.s1, X, top + hgt - 2, 16, 1); px(g, C.moss, X + 3, top + 1, 5, 1); px(g, C.g3, X + 4, top + 1);
+      px(g, C.s1, X, top + hgt - 2, 16, 1); px(g, K.moss, X + 3, top + 1, 5, 1); px(g, K.g3, X + 4, top + 1);
       if (o.broken) { px(g, C.s1, X + 10, top - 2, 4, 2); px(g, C.ink, X + 9, top - 3, 6, 1); }
       break;
     }
@@ -308,6 +361,16 @@ export function drawObject(g, o, x, y, t, world) {
       g.globalAlpha = 0.3 + Math.sin(t * 3) * 0.1; g.fillStyle = C.w2; g.beginPath(); g.ellipse(x, fy + 5, 9, 9, 0, 0, 7); g.fill(); g.globalAlpha = 1;
       for (let j = 0; j < 12; j++) { const hw = j < 6 ? Math.floor(j / 1.5) : Math.floor((11 - j) / 1.5); px(g, C.ink, Math.round(x - hw - 1), fy + j, hw * 2 + 3, 1); }
       for (let j = 0; j < 12; j++) { const hw = j < 6 ? Math.floor(j / 1.5) : Math.floor((11 - j) / 1.5); px(g, j < 4 ? C.wh : C.w2, Math.round(x - hw), fy + j, hw * 2 + 1, 1); if (hw > 0) px(g, C.w1, Math.round(x + hw), fy + j); }
+      break;
+    }
+    case 'portal': {
+      // a swirling ring that leads to the next zone
+      for (let i = 0; i < 24; i++) {
+        const a = t * 3 + i / 24 * 6.28, rr = 12 + Math.sin(t * 4 + i) * 1.5;
+        px(g, i % 3 ? '#2ce8f5' : C.lil, Math.round(x + Math.cos(a) * rr), Math.round(y - 12 + Math.sin(a) * rr * 1.2));
+      }
+      g.globalAlpha = 0.45 + Math.sin(t * 5) * 0.1; g.fillStyle = C.vio; g.beginPath(); g.ellipse(x, y - 12, 10, 13, 0, 0, 7); g.fill(); g.fillStyle = '#2ce8f5'; g.globalAlpha = 0.3; g.beginPath(); g.ellipse(x, y - 12, 5, 7, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+      px(g, C.wh, Math.round(x - 1), Math.round(y - 14), 2, 2);
       break;
     }
     case 'gate': {

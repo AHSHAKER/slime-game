@@ -15,7 +15,9 @@
 - Evolution branches: stage 2 form follows what you ate most, each with a perk.
 - How-to-play screen with a bestiary. Faster drawing (cached glow, bodies and spore clouds).
 
+## Done in build 4
+- Zone 2, Frostfen: winter palette swap of the art, frozen lake (slippery ice), snow wolf (Pounce), frost wisp (Frost Breath), the yeti boss (charge, icicles, frost breath, wisps), Blizzard. Portal from zone 1, followed by everyone in an online room.
+
 ## Next
-2. **Zone 2:** a cave or swamp zone with its own enemies, skills and boss, reached through the hollow.
 4. **Saving:** keep stage, skills and levels between visits.
 5. **Music:** a short looping chiptune per zone.

@@ -64,5 +64,33 @@ g.tryEat(p); for (let i = 0; i < 60 * 5; i++) g.update(dt, [{}, {}]);
 ok(g.won, 'eating the golem should clear the zone');
 ok(g.players.every(q => q.stage === 3), 'both players should become crystal slimes');
 ok(p.skills.includes('crystal'), 'should steal Crystal Shards');
+// 6. the portal leads to Frostfen, and the yeti can be beaten and eaten
+ok(!!g.portal, 'a portal opens after the golem');
+for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+p.x = g.portal.x; p.y = g.portal.y + 2; p.down = false; p.eating = null;
+g.update(dt, [{}, {}]);
+ok(g.zone === 2 && g.world.theme === 'frost', 'stepping in the portal goes to Frostfen');
+ok(g.enemies.some(e => e.type === 'wolf') && g.enemies.some(e => e.type === 'wisp'), 'wolves and wisps live in Frostfen');
+ok(g.boss && g.boss.type === 'yeti', 'the yeti waits in its cave');
+for (let k = 0; k < 12; k++) g.countKill();
+for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+ok(g.gate.open, 'beating 12 creatures opens the ice gate');
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'pounce']; q.lv = { bounce: 3, water: 3, frost: 3, pounce: 3 }; }
+frames = 0;
+while (g.boss.state !== 'final' && frames < 60 * 300) {
+  frames++;
+  const inp = g.players.map(q => {
+    const b = g.boss, a = Math.atan2(b.y - q.y, b.x - q.x), d = Math.hypot(b.x - q.x, b.y - q.y);
+    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = q.skills.indexOf(frames % 90 < 45 ? 'water' : 'frost');
+    if (q.down) { q.down = false; q.hp = q.maxHp; }
+    return { x: d > 50 ? Math.cos(a) : 0, y: d > 50 ? Math.sin(a) : 0, attack: frames % 8 === 0 };
+  });
+  g.update(dt, inp); g.events.length = 0;
+}
+ok(g.boss.state === 'final', `the yeti can be worn out (${(frames / 60).toFixed(0)} s)`);
+const yb = g.boss; p.x = yb.x - 10; p.y = yb.y; p.eating = null; p.leap = p.dash = null; p.evolving = 0;
+g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
+ok(g.won && p.skills.includes('blizzard'), 'eating the yeti clears Frostfen and gives Blizzard');
+q2: { const q = g.players[1]; q.cd.blizzard = 0; if (!q.skills.includes('blizzard')) q.skills.push('blizzard'); g.useSkill(q, 'blizzard'); for (let i = 0; i < 60 * 4; i++) g.update(dt, [{}, {}]); ok(Number.isFinite(q.x), 'Blizzard runs'); }
 console.log(fails ? `${fails} failures` : 'all play checks pass');
 process.exit(fails ? 1 : 0);

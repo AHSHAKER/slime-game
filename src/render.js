@@ -2,14 +2,15 @@
 // effects, cave lighting, then sharp text on the overlay canvas.
 
 import { C, T, mk, px, BAYER, clamp } from './core.js';
-import { renderGround, drawWater, drawObject, FLAT } from './worldart.js';
+import { renderGround, drawWater, drawObject, FLAT, setTheme } from './worldart.js';
 import { drawSlime, PALETTES, EVOLVED, ENEMY_ART, SLOT_COLORS } from './creatureart.js';
 import { VIEW_W, VIEW_H } from './game.js';
+import { isBoss } from './skills.js';
 
 export class Renderer {
   constructor(game, cv, ov) {
     this.game = game; this.cv = cv; this.g = cv.getContext('2d'); this.ov = ov; this.o = ov.getContext('2d');
-    this.ground = renderGround(game.world);
+    this.rebuild();
     this.light = mk(VIEW_W, VIEW_H); this.lg = this.light.getContext('2d');
     this.dark = 0;
     // soft cloud shadow
@@ -23,6 +24,13 @@ export class Renderer {
     vgr.addColorStop(0, 'rgba(24,20,37,0)'); vgr.addColorStop(1, 'rgba(24,20,37,0.42)');
     vg.fillStyle = vgr; vg.fillRect(0, 0, VIEW_W, VIEW_H);
     this.butterflies = [0, 1, 2, 3].map(i => ({ hx: game.world.pois.spawn.x * T + (i - 1.5) * 60, hy: game.world.pois.spawn.y * T + (i % 2 ? 40 : -50), col: [C.yel, C.wh, C.pk, C.lil][i] }));
+  }
+
+  // A new zone: new ground picture and the matching object colours.
+  rebuild() {
+    setTheme(this.game.world.theme || 'green');
+    this.ground = renderGround(this.game.world);
+    this.frost = this.game.world.theme === 'frost';
   }
 
   draw() {
@@ -48,7 +56,7 @@ export class Renderer {
     for (const p of G.players) list.push({ y: p.y, f: () => this.drawPlayer(p, camX, camY) });
     for (const s of G.shots) list.push({ y: s.y + 5, f: () => this.drawShot(s, camX, camY) });
     for (const s of G.remoteShots) list.push({ y: s.y + 5, f: () => this.drawShot(s, camX, camY) });
-    for (const b of this.butterflies) {
+    if (!this.frost) for (const b of this.butterflies) {
       const bx = b.hx + Math.sin(t * 0.6 + b.hx) * 40 + Math.sin(t * 2.1) * 6, by = b.hy + Math.cos(t * 0.45 + b.hy) * 26;
       if (inView(bx, by)) list.push({ y: by + 20, f: () => { const fl = Math.sin(t * 18 + b.hx) > 0; px(g, b.col, Math.round(bx - camX) - (fl ? 2 : 1), Math.round(by - camY), fl ? 2 : 1, 2); px(g, b.col, Math.round(bx - camX) + 1, Math.round(by - camY), fl ? 2 : 1, 2); px(g, C.ink, Math.round(bx - camX), Math.round(by - camY), 1, 2); } });
     }
@@ -56,8 +64,9 @@ export class Renderer {
 
     // flying boulders on top
     for (const k of G.rocks) if (k.t > 0) {
-      const q = Math.min(1, k.t / k.dur), x = k.sx + (k.tx - k.sx) * q, y = k.sy + (k.ty - k.sy) * q - Math.sin(q * Math.PI) * 60;
-      g.drawImage(ENEMY_ART.rock, Math.round(x - camX - 3), Math.round(y - camY - 3));
+      const q = Math.min(1, k.t / k.dur), x = k.sx + (k.tx - k.sx) * q, y = k.sy + (k.ty - k.sy) * q - (k.img ? 0 : Math.sin(q * Math.PI) * 60);
+      const im = ENEMY_ART[k.img || 'rock'];
+      g.drawImage(im, Math.round(x - camX - (im.width >> 1)), Math.round(y - camY - im.height));
     }
     // particles
     for (const q of G.parts) px(g, q.c, Math.round(q.x - camX), Math.round(q.y - camY));
@@ -73,7 +82,7 @@ export class Renderer {
     // spore clouds: dithered puffs
     for (const c of G.clouds) {
       const a = Math.min(1, c.t / 0.5), r = Math.round(c.r * (1 - c.t / c.max * 0.15));
-      const img = this.cloudSprite(r, Math.floor(t * 4) % 2);
+      const img = this.cloudSprite(r, Math.floor(t * 4) % 2, c.snow);
       g.globalAlpha = 0.45 * a; g.drawImage(img, Math.round(c.x - camX - r), Math.round(c.y - camY - r)); g.globalAlpha = 1;
     }
     // shockwaves and screech rings
@@ -101,16 +110,16 @@ export class Renderer {
   }
 
   // A dithered spore puff, made once per size and wobble frame.
-  cloudSprite(r, f) {
+  cloudSprite(r, f, snow) {
     this.clouds = this.clouds || new Map();
-    const key = r * 2 + f;
+    const key = r * 4 + f * 2 + (snow ? 1 : 0);
     let c = this.clouds.get(key);
     if (!c) {
       c = mk(r * 2 + 1, r * 2 + 1); const cg = c.getContext('2d');
       for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) {
         const d = Math.hypot(xx, yy * 1.4) / r; if (d > 1) continue;
         const v = (1 - d) * 16 * 0.55 + Math.sin(xx * 0.4 + f * 1.5) * 2;
-        if (v > BAYER[((xx + r) & 3) + ((yy + r) & 3) * 4] + 2) px(cg, d < 0.5 ? C.g4 : '#8a7a3a', xx + r, yy + r);
+        if (v > BAYER[((xx + r) & 3) + ((yy + r) & 3) * 4] + 2) px(cg, snow ? (d < 0.5 ? C.wh : '#8ec5ec') : d < 0.5 ? C.g4 : '#8a7a3a', xx + r, yy + r);
       }
       this.clouds.set(key, c);
     }
@@ -122,7 +131,7 @@ export class Renderer {
     if (p.inv > 0 && !p.down && Math.floor(t * 12) % 2 === 0) { p.top = p.y - 18; return; }
     const pal = p.stage === 3 ? EVOLVED[p.slot] : PALETTES[p.slot];
     let inside = null;
-    if (p.eating && p.eating.e) { const e = p.eating.e, art = ENEMY_ART[e.type]; inside = { img: art.r[0], s: Math.max(0.15, 1 - p.eating.t / p.eating.dur) * (e.type === 'golem' ? 0.5 : 0.9) }; }
+    if (p.eating && p.eating.e) { const e = p.eating.e, art = ENEMY_ART[e.type]; inside = { img: art.r[0], s: Math.max(0.15, 1 - p.eating.t / p.eating.dur) * (isBoss(e) ? 0.5 : 0.9) }; }
     const evolving = p.evolving > 0 || p.evolvingVis;
     const r = drawSlime(g, pal, p.x - camX, p.y - camY, {
       t: t + p.id * 1.7, sq: p.sq, lift: p.lift, big: (p.big || 1) * (evolving ? 1 + Math.sin(t * 20) * 0.08 : 1), glow: p.stage === 3 ? 0.9 : evolving ? 1 : 0.5,
@@ -135,28 +144,28 @@ export class Renderer {
 
   drawEnemy(e, camX, camY) {
     const G = this.game, g = this.g, t = G.t, art = ENEMY_ART[e.type];
-    let img, frame = Math.floor(t * (e.type === 'bat' ? 9 : e.type === 'golem' ? 2.4 : 4) + e.wobble) % 2;
-    if (e.daze > 0 || e.stun > 0 || (e.type === 'golem' && e.state !== 'walk')) frame = 0;
-    const flip = e.type === 'boar' || e.type === 'lizard' ? e.face > 0 : e.type === 'golem' ? false : e.face < 0;
+    let img, frame = Math.floor(t * (e.type === 'bat' ? 9 : isBoss(e) ? 2.4 : 4) + e.wobble) % 2;
+    if (e.daze > 0 || e.stun > 0 || (isBoss(e) && e.state !== 'walk')) frame = 0;
+    const flip = e.type === 'boar' || e.type === 'lizard' ? e.face > 0 : isBoss(e) ? false : e.face < 0;
     const set = e.flash > 0 ? (flip ? art.wl : art.wr) : (flip ? art.l : art.r);
     img = set[frame];
-    if (e.type === 'golem' && e.state === 'sleep') img = ENEMY_ART.golemSleep;
+    if (isBoss(e) && e.state === 'sleep') img = ENEMY_ART[e.type + 'Sleep'];
     const lift = e.lift || 0, sx = Math.round(e.x - camX + (e.shakeX || 0)), sy = Math.round(e.y - camY);
-    const sc = e.type === 'golem' ? 2 : 1, iw = img.width * sc, ih = img.height * sc; // the boss is drawn at double size
+    const sc = isBoss(e) ? 2 : 1, iw = img.width * sc, ih = img.height * sc; // the boss is drawn at double size
     g.globalAlpha = 0.3; g.fillStyle = C.ink; g.beginPath(); g.ellipse(sx, sy, iw * 0.38, 2.5 * sc, 0, 0, 7); g.fill(); g.globalAlpha = 1;
-    if (e.daze > 0 && e.type !== 'golem') { g.save(); g.translate(sx, sy - lift - ih / 2); g.rotate(Math.sin(t * 6) * 0.15); g.drawImage(img, -iw / 2 | 0, -ih / 2 | 0); g.restore(); }
+    if (e.daze > 0 && !isBoss(e)) { g.save(); g.translate(sx, sy - lift - ih / 2); g.rotate(Math.sin(t * 6) * 0.15); g.drawImage(img, -iw / 2 | 0, -ih / 2 | 0); g.restore(); }
     else g.drawImage(img, sx - (iw >> 1), sy - ih - Math.round(lift), iw, ih);
     const top = sy - ih - lift;
     e.top = top + camY;
     // states shown above the head
-    if (e.daze > 0 || (e.type === 'golem' && e.state === 'final')) {
+    if (e.daze > 0 || (isBoss(e) && e.state === 'final')) {
       for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; px(g, C.yel, Math.round(sx + Math.cos(a) * 6), Math.round(top - 2 + Math.sin(a) * 2)); }
     }
     if (e.stun > 0) { const a = t * 8; px(g, C.lil, Math.round(sx + Math.cos(a) * 5), Math.round(top - 2)); px(g, C.lil, Math.round(sx - Math.cos(a) * 5), Math.round(top - 2)); }
     if (e.poison > 0) { e.poison -= 1 / 60; if (Math.random() < 0.3) px(g, C.g4, sx + Math.round((Math.random() - 0.5) * 10), Math.round(top + 2)); }
     if (e.state === 'dash' && e.type === 'lizard') px(g, C.yel, sx - 1, Math.round(top - 4), 2, 2);
     if (e.state === 'windup' && e.type === 'boar') { px(g, C.wh, sx - 1, Math.round(top - 6), 2, 4); px(g, C.wh, sx - 1, Math.round(top - 1), 2, 1); }
-    if (e.type === 'golem') {
+    if (isBoss(e)) {
       if (e.state === 'sleep' && Math.floor(t * 1.5) % 3 !== 2) { const zz = (t * 8) % 12; px(g, C.s4, sx + 10 + Math.round(zz / 3), Math.round(top - zz), 3, 1); px(g, C.s4, sx + 12 + Math.round(zz / 3), Math.round(top - zz + 1)); px(g, C.s4, sx + 10 + Math.round(zz / 3), Math.round(top - zz + 2), 3, 1); }
       if (e.state === 'tired') { const d = (t * 20) % 8; px(g, C.w2, sx - 10, Math.round(top + 4 + d), 1, 2); px(g, C.w2, sx + 10, Math.round(top + 2 + (d + 4) % 8), 1, 2); }
       if (e.state === 'final' && Math.floor(t * 6) % 2) { g.globalAlpha = 0.5; px(g, C.w2, sx - 6, Math.round(top + 16), 12, 8); g.globalAlpha = 1; }
@@ -187,6 +196,7 @@ export class Renderer {
       for (let i = 0; i < 14; i++) {
         const sx = ((i * 53 + t * (10 + i % 4 * 3)) % (VIEW_W + 20)) - 10, sy = ((i * 37 + t * (6 + i % 3 * 2)) % (VIEW_H + 20)) - 10;
         if (z === 'forest' || z === 'pond') { if (Math.sin(t * 2 + i) > 0.2) { g.globalAlpha = 0.8; px(g, i % 2 ? C.yel : C.g4, Math.round((i * 71 + Math.sin(t * 0.7 + i) * 20) % VIEW_W), Math.round((i * 29 + Math.cos(t * 0.5 + i) * 15) % VIEW_H)); g.globalAlpha = 1; } }
+        else if (this.frost) { px(g, C.wh, Math.round(sx + Math.sin(t * 1.5 + i) * 6), Math.round(sy)); px(g, '#d9f0ff', Math.round((sx * 1.7 + 40) % VIEW_W), Math.round((sy * 1.3 + 25) % VIEW_H)); }
         else if (i < 7) px(g, i % 2 ? C.pk : C.wh, Math.round(sx + Math.sin(t * 2 + i) * 4), Math.round(sy));
       }
     } else {
@@ -208,6 +218,7 @@ export class Renderer {
       if (o.kind === 'torch') hole(o.x, o.y - 10, 40 + Math.sin(t * 9 + o.x) * 3);
       else if (o.kind === 'crystal') hole(o.x, o.y - 4, 24);
     }
+    if (G.portal) hole(G.portal.x, G.portal.y - 12, 46 + Math.sin(t * 4) * 4);
     if (G.boss && G.boss.state !== 'sleep') hole(G.boss.x, G.boss.y - 24, 34);
     for (const s of G.shots) hole(s.x, s.y, 14);
     // the outside world stays lit
