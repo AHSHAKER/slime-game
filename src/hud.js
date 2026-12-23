@@ -54,7 +54,7 @@ export class Hud {
         if (i === 0) html += `<div class="page book" title="Skill book (K): pick which skills go on your bar"><kbd>K</kbd>${this.icons.book ? `<img alt="" src="${this.icons.book}">` : 'Book'}${pl.skills.length > bar.length ? `<b>${pl.skills.length - bar.length}</b>` : ''}</div>`;
         P.skills.innerHTML = html;
         const cur = bar[pl.sel];
-        P.tip.textContent = cur ? `${SKILLS[cur].name}: ${SKILLS[cur].desc}` : '';
+        P.tip.textContent = cur ? `${SKILLS[cur].name} (${SKILLS[cur].role || 'skill'}): ${SKILLS[cur].desc}` : '';
       }
     });
   }

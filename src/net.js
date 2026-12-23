@@ -164,7 +164,7 @@ export class Net {
     const g = this.g, kind = ev[1], from = g.players.find(p => p.peer === o.peer), me = g.localPlayers[0];
     if (kind === 'cast' && from) { g.cosmeticCast(from, ev[2], ev[3], ev[4], ev[5] / 100, ev[6] / 100, ev[7] | 0); return; }
     if (this.isHost) {
-      if (kind === 'hit') { const e = g.enemies.find(x => x.id === ev[2]); if (e) g.damage(e, Math.min(60, +ev[3] || 0), +ev[4] || 0, +ev[5] || 0, from, +ev[6] || 0); }
+      if (kind === 'hit') { const e = g.enemies.find(x => x.id === ev[2]); if (e) g.damage(e, Math.min(60, +ev[3] || 0), +ev[4] || 0, +ev[5] || 0, from, +ev[6] || 0, typeof ev[7] === 'string' ? ev[7].slice(0, 12) : ''); }
       else if (kind === 'eat' && from) g.remoteEat(from, ev[2]);
       else if (kind === 'chest') { g.openChest(); this.send('chest'); }
       else if (kind === 'portal' && g.portal) g.enterPortal(from);
