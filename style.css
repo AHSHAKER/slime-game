@@ -189,3 +189,6 @@ body.touch #hud0 .skills, body.touch #hud0 .tip { display: none; }
 #vStats dd { margin: 0; color: var(--gold); font-weight: 700; }
 .vbtns { display: flex; gap: .8em; justify-content: center; flex-wrap: wrap; margin-top: .8em; }
 .btn.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--edge); color: var(--text); }
+.quest { left: 50%; top: 2.4%; transform: translateX(-50%); font-size: .78em; color: var(--text); padding: .3em .8em; max-width: 44%; text-align: center; }
+.quest i { font-style: normal; color: var(--gold); font-weight: 700; margin-right: .3em; }
+body.touch .quest { font-size: .95em; max-width: 40%; }

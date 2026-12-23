@@ -71,7 +71,7 @@ export function readPlayer(i) {
   const pad = padState(i);
   if (i === 0 && (x || y || st.cast >= 0 || st.attack)) kbPlayed = true;
   if (pad) {
-    if (i === 0 && (pad.x || pad.y || pad.any || pad.eat)) padP1 = true;
+    if (i === 0 && (pad.x || pad.y || pad.cast >= 0 || pad.eat)) padP1 = true; // any button but Start hands the pad to player 1
     if (pad.x || pad.y) { st.x = pad.x; st.y = pad.y; }
     if (st.cast < 0) st.cast = pad.cast; st.eat ||= pad.eat;
   }
@@ -96,7 +96,8 @@ export const wasPressed = code => pressed.has(code);
 export function p2JoinPressed() {
   const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
   if (pads.length > 1) return pads[1].buttons.some(b => b.pressed);
-  if (pads.length === 1 && kbPlayed && !padP1 && pads[0].buttons.some(b => b.pressed)) { padForP2 = true; prevPad[1] = { eat: true, start: true }; return true; }
+  // a lone pad joins as player 2 only on Start; any other button makes it player 1's pad
+  if (pads.length === 1 && kbPlayed && !padP1 && pads[0].buttons[9] && pads[0].buttons[9].pressed) { padForP2 = true; prevPad[1] = { eat: true, start: true }; return true; }
   return false;
 }
 export function endFrame() { pressed.clear(); }

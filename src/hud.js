@@ -63,6 +63,8 @@ export class Hud {
 
   tick(dt) {
     const G = this.game;
+    this.questT = (this.questT || 0) - dt;
+    if (this.questT <= 0) { this.questT = 0.4; const q = $('#quest'), txt = G.objective(G.localPlayers[0]); if (q.dataset.t !== txt) { q.dataset.t = txt; q.querySelector('span').textContent = txt; } q.hidden = false; }
     G.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
       (i === 0 ? document : P.skills).querySelectorAll(i === 0 ? '#hud0 .slot[data-k], #tBar [data-k]' : '.slot[data-k]').forEach(s => { const k = s.dataset.k, cd = pl.cd[k] || 0; s.querySelector('.cd').style.height = (cd / SKILLS[k].cd * 100) + '%'; });
@@ -111,7 +113,7 @@ export class Hud {
   victory() {
     const G = this.game, p = G.localPlayers[0]; if (!p) return;
     const own = p.skills.filter(k => !FUSIONS[k]).length, fused = p.skills.filter(k => FUSIONS[k]).length, mins = Math.max(1, Math.round((p.played || 0) / 60));
-    const form = BRANCHES[p.branch] ? BRANCHES[p.branch].name : stageName(p.stage);
+    const form = stageName(p); // the same name the panel shows
     $('#vText').textContent = `${p.name} began as a puddle in the Sunny meadow. It ate its way through four lands, beat the golem, the yeti, the ember drake and the bog witch, and ends its journey as a ${form}.`;
     const rows = [['Form', form], ['Bosses beaten', '4 of 4'], ['Creatures eaten', p.eats || 0], ['Skills stolen', `${own} of ${SKILL_ORDER.length}`], ['Fusions made', `${fused} of ${FUSION_ORDER.length}`], ['Boss cores', `${(p.cores || []).length} of ${CORE_ORDER.length}`], ['Time played', mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`]];
     $('#vStats').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
