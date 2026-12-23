@@ -22,6 +22,7 @@
     <div class="pnl party" id="party" hidden></div>
     <div class="pnl mapbox"><canvas id="mini" width="80" height="60"></canvas></div>
     <div id="banner"><b></b><span></span></div>
+    <button id="menuBtn" class="hud-menu" aria-label="Menu"><i></i><i></i><i></i></button>
     <div class="pnl quest" id="quest" hidden><i>Goal</i> <span></span></div>
     <div id="toast" class="pnl"></div>
     <div class="pnl boss" id="boss" hidden><b>Stone golem</b><s><i></i></s></div>
@@ -37,15 +38,15 @@
       <p class="lede">Hit enemies until they are dazed, then eat them to steal their skills. Evolve, open each gate and beat all four bosses.</p>
       <div class="menu">
         <div class="row"><label for="nick">Your name</label><input id="nick" class="field" maxlength="14" value="Mochi" autocomplete="off"></div>
-        <div class="row"><button id="startBtn" class="btn">Play solo</button><button id="howBtn" class="btn alt">How to play</button><button id="hostBtn" class="btn alt" disabled>Host online</button></div>
-        <div class="row"><button class="btn alt small fsBtn" data-fs hidden>Full screen</button><input id="codeIn" class="field code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button id="joinBtn" class="btn alt small" disabled>Join room</button></div>
+        <div class="row"><button id="startBtn" class="btn">Play solo</button><button id="togetherBtn" class="btn alt">Play together</button><button id="howBtn" class="btn alt">How to play</button></div>
+        <div class="row"><button class="btn alt small" data-open="settings">Settings</button><button class="btn alt small fsBtn" data-fs hidden>Full screen</button></div>
         <p class="netnote" id="netNote">Checking online play...</p><p class="netnote fsTip" hidden>Full screen is not allowed here. For more room, open the game in Chrome.</p>
       </div>
       <div class="keys">
         <div><h2>Keyboard and mouse</h2><p><kbd>W A S D</kbd> move</p><p><kbd>Q</kbd> <kbd>E</kbd> <kbd>R</kbd> cast skills 1, 2, 3 (hold to keep casting)</p><p><kbd>Space</kbd> or <kbd>left click</kbd> cast the last skill again</p><p><kbd>F</kbd> or <kbd>right click</kbd> eat or use</p><p><kbd>Mouse</kbd> aims while you move it</p><p><kbd>Tab</kbd> or <kbd>B</kbd> skill book</p></div>
         <div><h2>Gamepad</h2><p><kbd>Stick</kbd> move</p><p><kbd>X</kbd> <kbd>Y</kbd> <kbd>B</kbd> cast skills 1, 2, 3</p><p><kbd>A</kbd> eat or use</p><p>Press Start on a gamepad to add Player 2 in solo. Any other button gives the pad to Player 1.</p></div>
       </div>
-      <p class="small keys"><kbd>P</kbd> pause, <kbd>M</kbd> sound, <kbd>N</kbd> music.</p>
+      <p class="small keys"><kbd>P</kbd> or <kbd>Esc</kbd> menu, <kbd>M</kbd> sound, <kbd>N</kbd> music.</p>
     </div>
   </div>
   <div class="screen" id="howto" hidden>
@@ -67,14 +68,33 @@
   </div>
   <div id="rotate" aria-live="polite">Turn your phone sideways to play</div>
   <div class="screen" id="book" hidden><div class="card book" role="dialog" aria-label="Skill book">
-    <div class="bk-head"><h1>Skill book</h1><div class="bk-tabs" role="tablist"><button data-act="tab" data-k="skills" role="tab">Skills</button><button data-act="tab" data-k="dex" role="tab">Creatures</button></div><span class="small">Tab or B opens and closes it</span><button class="bk-pause" data-act="pause">Pause</button><button class="bk-fs fsBtn" data-fs hidden aria-label="Full screen">Full screen</button><button class="x" data-act="close" aria-label="Close">×</button></div>
+    <div class="bk-head"><h1>Skill book</h1><div class="bk-tabs" role="tablist"><button data-act="tab" data-k="skills" role="tab">Skills</button><button data-act="tab" data-k="dex" role="tab">Creatures</button></div><span class="small">Tab or B opens and closes it</span><button class="bk-pause" data-act="pause">Menu</button><button class="bk-fs fsBtn" data-fs hidden aria-label="Full screen">Full screen</button><button class="x" data-act="close" aria-label="Close">×</button></div>
     <div class="bk-cols">
       <section class="bk-char"><canvas id="bookFace" width="48" height="48"></canvas><div id="bookWho"></div><dl id="bookStats"></dl><p id="bookPerk"></p></section>
       <section class="bk-skills"><h2>Action bar</h2><div id="bookBar" class="bk-bar"></div>
         <h2>Stolen skills</h2><div id="bookGrid" class="bk-grid"></div><h2>Boss cores</h2><div id="bookCores" class="bk-grid"></div><h2>Fusions</h2><div id="bookFusions" class="bk-grid"></div><div id="bookInfo" class="bk-info"></div></section>
       <section class="bk-dex" hidden><div id="bookDex"></div><div id="dexInfo" class="bk-info"></div></section>
     </div></div></div>
-  <div class="screen" id="pause" hidden><div class="card small-card"><h1>Paused</h1><button id="resumeBtn" class="btn">Resume</button><button class="btn alt small fsBtn" data-fs hidden style="margin-top:.8em">Full screen</button><button id="restartBtn" class="btn alt small" style="margin-top:.8em">Start over</button><p class="small" id="restartNote">Wipes this save: your slime goes back to a small blob in the meadow.</p></div></div>
+  <div class="screen" id="pause" hidden><div class="card small-card menu-card"><h1>Menu</h1><p class="small" id="menuRoom" hidden></p>
+    <div class="menu-list"><button id="resumeBtn" class="btn">Resume</button><button class="btn alt" data-open="together">Play together</button><button class="btn alt" data-open="settings">Settings</button><button class="btn alt" data-open="howto">How to play</button><button class="btn alt" id="titleBtn">Back to title</button><button id="restartBtn" class="btn alt small">Start over</button></div>
+    <p class="small" id="restartNote">Start over wipes your slime: it goes back to a small blob in the meadow.</p></div></div>
+  <div class="screen" id="together" hidden><div class="card small-card together-card"><h1>Play <span>together</span></h1>
+    <p class="lede" id="tgWhy"></p>
+    <div id="tgHosting" hidden><p class="small">Your room code</p><div class="bigcode"><b id="tgCode">----</b><button class="btn small" id="tgCopy">Copy code</button></div><p class="small" id="tgWho"></p></div>
+    <div class="tg-choices" id="tgChoices">
+      <div class="tg-box"><h2>Host a room</h2><p class="small">You get a 4-letter code to send your friends.</p><button class="btn" id="hostBtn" disabled>Host a room</button></div>
+      <div class="tg-box"><h2>Join with a code</h2><p class="small">Type the code your friend sent you.</p><div class="row"><input id="codeIn" class="field code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button id="joinBtn" class="btn" disabled>Join</button></div></div>
+    </div>
+    <ol class="tg-steps"><li>One player hosts and sends the code.</li><li>Friends open this same game page on claude.ai, signed in to Claude. The owner may need to add them in Share.</li><li>They press Play together, type the code and press Join. Up to 5 slimes per room.</li></ol>
+    <p class="netnote" id="tgNote"></p>
+    <div class="claude-row"><claude-people></claude-people><claude-share></claude-share><claude-comment></claude-comment></div>
+    <button class="btn alt small" data-close>Back</button></div></div>
+  <div class="screen" id="settings" hidden><div class="card small-card settings-card"><h1>Settings</h1>
+    <label class="opt"><input type="checkbox" id="optSound"> Sound effects</label>
+    <label class="opt"><input type="checkbox" id="optMusic"> Music</label>
+    <div class="row"><button class="btn alt small fsBtn" data-fs hidden>Full screen</button></div>
+    <p class="small">Keys: M sound, N music, P or Esc menu.</p>
+    <button class="btn alt small" data-close>Back</button></div></div>
   <div class="screen" id="story" hidden><div class="card small-card story-card"><h1>A drop <span>wakes up</span></h1>
     <p>Rain falls on a quiet pond in the Sunny meadow. One drop does not sink. It wobbles, blinks, and wakes up hungry.</p>
     <p>You are a slime. Whatever you eat makes you grow, and some creatures leave their skills behind in your belly.</p>

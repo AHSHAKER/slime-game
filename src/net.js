@@ -19,13 +19,16 @@ const SEND_EVERY = 1 / 20, LOG_KEEP = 28, PRESENCE_MAX = 3900;
 
 // ---------- transports ----------
 export async function openTransport(timeoutMs = 12000) {
+  // On claude.ai the page has window.claude; there, no room means this viewer may not use online play
+  // (signed out, or opened only through the public link). Tabs of one browser are only for testing elsewhere.
+  const onClaude = !!(window.claude && window.claude.use);
   try {
-    const use = window.claude && window.claude.use;
-    if (use) {
+    if (onClaude) {
       const room = await Promise.race([window.claude.use('room'), new Promise(r => setTimeout(() => r(null), timeoutMs))]);
       if (room) return { kind: 'room', join: name => joinRoom(room, name) };
+      return { kind: 'denied' };
     }
-  } catch { /* fall through */ }
+  } catch { if (onClaude) return { kind: 'denied' }; }
   if ('BroadcastChannel' in window) return { kind: 'tabs', join: name => joinTabs(name) };
   return null;
 }
@@ -71,7 +74,7 @@ function joinTabs(name) {
 }
 
 export function makeCode() {
-  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const A = 'ACDEFHJKLMNPQRTUVWXY3479'; // no look-alikes: S/5, Z/2, B/8, G/6, O/0, I/1 (old codes still join)
   return Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
 }
 
