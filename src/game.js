@@ -413,8 +413,8 @@ export class Game {
     else if (k === 'icelance') { this.shots.push({ x: p.x + f.x * 8, y: p.y - 5, vx: f.x * 260, vy: f.y * 260, l: 0.85, dmg: 6 * m, from: 'p', owner: p, img: 'icelance', hit: new Set(), pierce: true, stun: 1.2, src: 'icelance' }); sfx.shards(); }
     else if (k === 'burnnet') { this.shots.push({ x: p.x + f.x * 8, y: p.y - 5, vx: f.x * 165, vy: f.y * 165, l: 0.75, dmg: 6 * m, from: 'p', owner: p, img: 'burnnet', hit: new Set(), boom: 30, burn: 3, boomStun: 2.2, src: 'burnnet' }); sfx.shoot(); }
     else if (k === 'thorns') {
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = i % 2 ? 38 : 22; this.rings.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d * 0.8, r: 2, max: 14, speed: 60, col: i % 2 ? '#63c74d' : '#733e39', dmg: 3.5 * m, stun: 1.6, hit: new Set(), from: 'p', owner: p, delay: (i % 2) * 0.12, ground: true, src: 'thorns' }); }
-      this.clouds.push({ x: p.x, y: p.y - 2, r: 44, t: 3, max: 3, dps: 4 * m, owner: p, tick: 0, src: 'thorns' });
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, d = i % 2 ? 38 : 22; this.rings.push({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d * 0.8, r: 2, max: 14, speed: 60, col: i % 2 ? '#63c74d' : '#733e39', dmg: 3 * m, stun: 1.6, hit: new Set(), from: 'p', owner: p, delay: (i % 2) * 0.12, ground: true, src: 'thorns' }); }
+      this.clouds.push({ x: p.x, y: p.y - 2, r: 44, t: 3, max: 3, dps: 3.5 * m, owner: p, tick: 0, src: 'thorns' });
       sfx.land(); sfx.spore(); this.shake = 3;
     }
     else if (k === 'shadow') {
@@ -658,7 +658,8 @@ export class Game {
         if (top && top[0] !== q.branch) { const tough = b => ['boar', 'lizard', 'beetle', 'treant'].includes(b); q.bonusHp += (tough(top[0]) ? 2 : 0) - (tough(q.branch) ? 2 : 0); q.branch = top[0]; this.events.push({ type: 'toast', text: `${q.name} reshapes into a ${BRANCHES[q.branch].name}: ${BRANCHES[q.branch].perk}.` }); } }
       q.eatenHere = {};
       if (core && !q.cores.includes(core)) { q.cores.push(core); this.wearCore(q, core, true); this.text(q.x, q.y - 34, 'Got the ' + CORES[core].name + '!', '#b59cf5', 2.6, true); }
-      if (!q.skills.includes(prize)) { q.skills.push(prize); q.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b)); q.lv[prize] = 1; this.equip(q, prize); }
+      if (!q.skills.includes(prize)) { q.skills.push(prize); q.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b)); q.lv[prize] = MAX_LV; this.equip(q, prize); } // a boss's skill comes fully grown: there is only one of each boss
+      else q.lv[prize] = MAX_LV;
       if (q.stage < 3) this.startEvolve(q, 3);
       else { q.bonusHp += 2; q.maxHp = this.hpMax(q); q.hp = q.maxHp; }
     }
