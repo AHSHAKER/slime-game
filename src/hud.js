@@ -54,7 +54,7 @@ export class Hud {
         if (i === 0) html += `<div class="page book" title="Skill book (K): pick which skills go on your bar"><kbd>K</kbd>${this.icons.book ? `<img alt="" src="${this.icons.book}">` : 'Book'}${pl.skills.length > bar.length ? `<b>${pl.skills.length - bar.length}</b>` : ''}</div>`;
         P.skills.innerHTML = html;
         // phones: the same bar as big buttons by your thumb
-        if (i === 0) { const tb = document.querySelector('#tBar'); if (tb) tb.innerHTML = bar.map((id, k) => `<button data-i="${k}" class="${k === pl.sel ? 'sel' : ''}" aria-label="${SKILLS[id].name}"><img alt="" src="${this.icons[id]}"></button>`).join(''); }
+        if (i === 0) { const tb = document.querySelector('#tBar'); if (tb) tb.innerHTML = bar.map((id, k) => `<button data-i="${k}" data-k="${id}" class="${k === pl.sel ? 'sel' : ''}" aria-label="${SKILLS[id].name}"><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></button>`).join(''); }
         const cur = bar[pl.sel];
         P.tip.textContent = cur ? `${SKILLS[cur].name} (${SKILLS[cur].role || 'skill'}): ${SKILLS[cur].desc}` : '';
       }
@@ -65,7 +65,7 @@ export class Hud {
     const G = this.game;
     G.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
-      P.skills.querySelectorAll('.slot[data-k]').forEach(s => { const k = s.dataset.k, cd = pl.cd[k] || 0; s.querySelector('.cd').style.height = (cd / SKILLS[k].cd * 100) + '%'; });
+      (i === 0 ? document : P.skills).querySelectorAll(i === 0 ? '#hud0 .slot[data-k], #tBar [data-k]' : '.slot[data-k]').forEach(s => { const k = s.dataset.k, cd = pl.cd[k] || 0; s.querySelector('.cd').style.height = (cd / SKILLS[k].cd * 100) + '%'; });
       if (Math.floor(G.t * 12) === P.faceT) return; P.faceT = Math.floor(G.t * 12);
       P.face.clearRect(0, 0, 28, 28);
       drawSlime(P.face, pl.stage === 3 ? EVOLVED[pl.slot] : PALETTES[pl.slot], 14, 25, { t: G.t, sq: Math.sin(G.t * 3) * 0.06, glow: 0.3, stage: Math.min(pl.stage, 2), parts: pl.parts, puddle: pl.down });
