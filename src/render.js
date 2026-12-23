@@ -266,7 +266,7 @@ export class Renderer {
     o.clearRect(0, 0, this.ov.width, this.ov.height);
     o.textAlign = 'center'; o.textBaseline = 'bottom'; o.lineJoin = 'round';
     const txt = (str, x, y, size, col, alpha = 1) => {
-      o.globalAlpha = alpha; o.font = `600 ${Math.round(size * s)}px "Pixelify Sans", monospace`;
+      o.globalAlpha = alpha; o.font = `${Math.round(size * s * 1.3)}px "Jersey 10", monospace`;
       o.lineWidth = Math.max(2, s * 1.1); o.strokeStyle = C.ink; o.strokeText(str, x * s, y * s); o.fillStyle = col; o.fillText(str, x * s, y * s); o.globalAlpha = 1;
     };
     for (const p of G.players) {
