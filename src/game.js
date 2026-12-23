@@ -195,6 +195,8 @@ export class Game {
     return { id: ++this.nextId, type, x, y, hx: x, hy: y, r: d.r, hp: d.hp, maxHp: 0, vx: 0, vy: 0,
       face: 1, state: 'idle', t: this.R() * 3, stun: 0, daze: 0, flash: 0, kx: 0, ky: 0, poison: 0, hitBy: new Set(), lift: 0, zone: this.zoneOf(x, y), wobble: this.R() * 6 };
   }
+  // A rare elder version of a creature: bigger, tougher, hits harder, and worth much more when eaten.
+  makeElite(e) { e.elite = true; e.hp *= 3; e.r += 2; return e; }
   canStand(type, x, y) {
     const t = this.tileAt(x, y);
     if (t < 0 || t === TILE.CLIFF || t === TILE.CAVE) return false;
@@ -217,7 +219,7 @@ export class Game {
         const far = this.players.every(p => Math.hypot(p.x - x, p.y - y) > (initial ? 110 : 170));
         const off = initial || x < this.cam.x - 24 || x > this.cam.x + VIEW_W + 24 || y < this.cam.y - 24 || y > this.cam.y + VIEW_H + 24;
         if (!far || !off) continue;
-        const e = this.makeEnemy(type, x, y); e.maxHp = e.hp; this.enemies.push(e); have++;
+        const e = this.makeEnemy(type, x, y); if (this.R() < 0.07) this.makeElite(e); e.maxHp = e.hp; this.enemies.push(e); have++;
         if (!initial) break; // trickle back one at a time
       }
     }
@@ -227,6 +229,7 @@ export class Game {
   // ---------- main update ----------
   update(dt, inputs) {
     this.t += dt;
+    if (!this.won || this.zone < LAST_ZONE) for (const q of this.localPlayers) q.played = (q.played || 0) + dt;
     this.shake = Math.max(0, this.shake - dt * 30);
     this.portalCd = Math.max(0, (this.portalCd || 0) - dt);
     this.flash = Math.max(0, this.flash - dt * 3);
@@ -420,12 +423,14 @@ export class Game {
     else if (k === 'shadow') {
       const hit = new Set();
       this.burst(p.x, p.y - 6, 12, ['#7b4fd0', C.ink, C.lil], 1.2);
+      const strike = (x, y) => { for (const e of this.enemies) if (this.alive(e) && !hit.has(e) && Math.hypot(e.x - x, e.y - y) < e.r + 10) { hit.add(e); this.damage(e, 6 * m, f.x * 60, f.y * 60, p, 0.8, 'shadow'); } };
+      strike(p.x + f.x * 6, p.y + f.y * 6);
       for (let d = 0; d < 72; d += 4) {
-        if (this.move(p, f.x * 4, f.y * 4, this.flies(p))) break;
+        if (this.move(p, f.x * 4, f.y * 4, this.flies(p))) { strike(p.x + f.x * 10, p.y + f.y * 10); break; }
         if (d % 8 === 0) this.parts.push({ x: p.x, y: p.y - 6, vx: 0, vy: -6, l: 0.5, c: d % 16 ? '#7b4fd0' : C.lil, g: 0 });
-        for (const e of this.enemies) if (this.alive(e) && !hit.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 10) { hit.add(e); this.damage(e, 7 * m, f.x * 60, f.y * 60, p, 0.8, 'shadow'); }
+        strike(p.x, p.y);
       }
-      for (let i = 0; i < 5; i++) { const a = Math.atan2(f.y, f.x) + (i - 2) * 0.6; this.shots.push({ x: p.x, y: p.y - 8, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, l: 1.8, dmg: 4.5 * m, from: 'p', owner: p, img: 'hex', hit: new Set(), home: true, src: 'shadow' }); }
+      for (let i = 0; i < 5; i++) { const a = Math.atan2(f.y, f.x) + (i - 2) * 0.6; this.shots.push({ x: p.x, y: p.y - 8, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, l: 1.8, dmg: 4 * m, from: 'p', owner: p, img: 'hex', hit: new Set(), home: true, src: 'shadow' }); }
       p.inv = Math.max(p.inv, 0.7); sfx.screech();
     }
     else if (k === 'spore') { const big = this.is(p, 'mushroom') ? 1.4 : 1; this.clouds.push({ x: p.x, y: p.y - 2, r: (28 + p.stage * 3) * big, t: 2.8 * big, max: 2.8 * big, dps: 5.5 * m, owner: p, tick: 0, src: 'spore' }); sfx.spore(); this.burst(p.x, p.y - 6, 14, ['#9a7b4f', '#c9b48a', C.g4], 1.6); }
@@ -458,12 +463,17 @@ export class Game {
       this.burst(p.x, p.y - 6, 12, ['#5a4a66', C.org, C.d2], 1.2);
     }
     else if (k === 'phase') {
-      const far = this.is(p, 'ghost') ? 100 : 56, hit = new Set();
+      let far = this.is(p, 'ghost') ? 100 : 56; const hit = new Set();
+      // blink all the way through the enemy you aim at, even a big one, so the blink never stops short of it
+      for (const e of this.enemies) if (this.alive(e)) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d < 110 && d > 0 && (dx * f.x + dy * f.y) / d > 0.8) far = Math.max(far, Math.min(130, d + e.r + 14)); }
       this.burst(p.x, p.y - 6, 10, ['#c0f0e0', C.wh, C.lil], 1.2);
+      // hit what is next to you first, so a blink with your back to a wall still lands
+      const strike = (x, y) => { for (const e of this.enemies) if (this.alive(e) && !hit.has(e) && Math.hypot(e.x - x, e.y - y) < e.r + 10) { hit.add(e); this.damage(e, 7 * m, f.x * 60, f.y * 60, p, 0.8, 'phase'); } };
+      strike(p.x + f.x * 6, p.y + f.y * 6);
       for (let d = 0; d < far; d += 4) {
-        if (this.move(p, f.x * 4, f.y * 4, this.flies(p))) break;
+        if (this.move(p, f.x * 4, f.y * 4, this.flies(p))) { strike(p.x + f.x * 10, p.y + f.y * 10); break; }
         if (d % 8 === 0) this.parts.push({ x: p.x, y: p.y - 6, vx: 0, vy: -6, l: 0.5, c: d % 16 ? '#c0f0e0' : C.lil, g: 0 });
-        for (const e of this.enemies) if (this.alive(e) && !hit.has(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + 10) { hit.add(e); this.damage(e, 7 * m, f.x * 60, f.y * 60, p, 0.8, 'phase'); }
+        strike(p.x, p.y);
       }
       p.inv = Math.max(p.inv, this.is(p, 'ghost') ? 0.9 : 0.6); sfx.screech();
     }
@@ -598,7 +608,7 @@ export class Game {
     if (isBoss(e)) this.winZone(p);
   }
   gain(p, e) {
-    const d = ENEMIES[e.type];
+    const d = ENEMIES[e.type]; p.eats = (p.eats || 0) + 1;
     p.hp = Math.min(p.maxHp, p.hp + 1);
     if (this.mode !== 'client') this.countKill();
     if (BRANCHES[e.type]) { p.eaten = p.eaten || {}; p.eaten[e.type] = (p.eaten[e.type] || 0) + 1; p.lastEaten = e.type; p.eatenHere = p.eatenHere || {}; p.eatenHere[e.type] = (p.eatenHere[e.type] || 0) + 1; }
@@ -607,10 +617,14 @@ export class Game {
         p.skills.push(d.skill); p.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b));
         p.lv[d.skill] = 1;
         if (this.equip(p, d.skill)) p.sel = this.barOf(p).indexOf(d.skill);
-        else this.events.push({ type: 'toast', text: `${SKILLS[d.skill].name} went into your skill book (K). Your bar is full.` });
+        else this.events.push({ type: 'toast', text: `${SKILLS[d.skill].name} went into your skill book (Tab). Your bar is full.` });
         this.text(p.x, p.y - 24, 'Skill stolen: ' + SKILLS[d.skill].name, C.gold, 2.6, true);
         this.events.push({ type: 'newSkill', p, skill: d.skill });
         sfx.steal();
+      } else if (e.elite && p.lv[d.skill] < 5) { // an elder creature teaches a whole level at once
+        p.xp = p.xp || {}; p.xp[d.skill] = 0; p.lv[d.skill]++;
+        this.text(p.x, p.y - 24, 'Elder! ' + SKILLS[d.skill].name + ' level ' + p.lv[d.skill], C.gold, 2.4, true);
+        sfx.levelUp();
       } else if (p.lv[d.skill] < 5 && (p.xp = p.xp || {}, p.xp[d.skill] = (p.xp[d.skill] || 0) + 1) >= p.lv[d.skill]) {
         p.xp[d.skill] = 0; p.lv[d.skill]++;
         this.text(p.x, p.y - 24, SKILLS[d.skill].name + ' level ' + p.lv[d.skill], C.gold, 2, true);
@@ -619,7 +633,8 @@ export class Game {
     }
     this.burst(p.x, p.y - 8, 22, [C.gold, C.wh, PALETTES[p.slot].glow], 1.6);
     this.hitstop = 0.08; this.text(p.x + 10, p.y - 12, 'Gulp!', C.wh, 0.8);
-    this.addEssence(p, d.essence);
+    this.addEssence(p, d.essence * (e.elite ? 3 : 1));
+    if (e.elite) { p.hp = p.maxHp; this.text(p.x, p.y - 34, 'Fully healed', C.g4, 1.6); }
     if (isBoss(e) && this.mode !== 'client') this.winZone(p);
     this.events.push({ type: 'hud' });
   }
@@ -681,7 +696,7 @@ export class Game {
       n = Math.round(n * 10) / 10;
       this.net.send('hit', e.id, n, Math.round(kx), Math.round(ky), stun || 0, src || '');
       e.flash = 0.12; sfx.hit(); this.burst(e.x, e.y - 5, 5, [C.wh, C.gold], 1);
-      this.text(e.x, e.y - (isBoss(e) ? 40 : 14), String(n), C.wh, 0.8);
+      this.text(e.x, e.y - (isBoss(e) ? 40 : 14), String(Math.max(1, Math.round(n))), C.wh, 0.8);
       return;
     }
     if (isBoss(e)) {
@@ -704,7 +719,7 @@ export class Game {
     n = Math.round(n * 10) / 10;
     if (stun && !isBoss(e)) e.stun = Math.max(e.stun, stun);
     e.hp -= n; e.flash = 0.12; e.kx += kx; e.ky += ky;
-    this.text(e.x, e.y - (isBoss(e) ? 40 : 14), String(Math.round(n * 10) / 10) + (bonus >= 2 ? '!' : ''), bonus > 1 ? C.gold : C.wh, bonus > 1 ? 1 : 0.8, bonus >= 2);
+    this.text(e.x, e.y - (isBoss(e) ? 40 : 14), String(Math.max(1, Math.round(n))) + (bonus >= 2 ? '!' : ''), bonus > 1 ? C.gold : C.wh, bonus > 1 ? 1 : 0.8, bonus >= 2);
     sfx.hit();
     this.burst(e.x, e.y - 5, 5, [C.wh, C.gold], 1);
     if (isBoss(e)) {
@@ -921,6 +936,7 @@ export class Game {
     this.contact(e, D.dmg);
   }
   contact(e, dmg) {
+    if (e.elite) dmg = Math.ceil(dmg * 1.5);
     for (const p of this.players) if (!p.down && Math.hypot(p.x - e.x, p.y - e.y) < p.r + e.r - 1 && (e.lift || 0) < 10) {
       if (p.leap && p.lift > 6) continue; // jumping over things is safe
       this.hurtPlayer(p, dmg, e.x, e.y);

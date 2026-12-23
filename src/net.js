@@ -205,7 +205,7 @@ export class Net {
     const list = g.enemies.filter(e => !e.dead && (isBoss(e) || near(e.x, e.y, 240)));
     list.sort((a, b) => (isBoss(a) ? -1 : isBoss(b) ? 1 : 0));
     const e = list.slice(0, 36).map(x => [x.id, TYPES.indexOf(x.type), R(x.x), R(x.y), x.face > 0 ? 1 : 0, Math.max(1, R(x.hp / x.maxHp * 100)),
-      (x.daze > 0 ? 1 : 0) | (x.stun > 0 ? 2 : 0) | (x.flash > 0 ? 4 : 0) | (x.poison > 0 ? 8 : 0), R(x.lift || 0), Math.max(0, STATES.indexOf(x.state)), R(x.shakeX || 0)]);
+      (x.daze > 0 ? 1 : 0) | (x.stun > 0 ? 2 : 0) | (x.flash > 0 ? 4 : 0) | (x.poison > 0 ? 8 : 0) | (x.elite ? 16 : 0), R(x.lift || 0), Math.max(0, STATES.indexOf(x.state)), R(x.shakeX || 0)]);
     return {
       e, gt: [g.gate.open ? 1 : 0, R(g.gate.lift || 0)],
       o: g.orbs.filter(o => near(o.x, o.y, 220)).slice(0, 14).map(o => [R(o.x), R(o.y)]),
@@ -227,7 +227,7 @@ export class Net {
       if (!type) continue;
       ids.add(id);
       let e = g.enemies.find(q => q.id === id);
-      if (!e) { e = g.makeEnemy(type, x, y); e.id = id; e.maxHp = ENEMIES[type].hp; g.enemies.push(e); }
+      if (!e) { e = g.makeEnemy(type, x, y); e.id = id; if (fl & 16) g.makeElite(e); e.maxHp = e.hp; g.enemies.push(e); }
       if (e.eatenBy) continue;
       e.tx = x; e.ty = y; e.face = face ? 1 : -1;
       

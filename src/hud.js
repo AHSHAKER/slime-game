@@ -2,7 +2,7 @@
 
 import { C, T, mk } from './core.js';
 import { TILE } from './worldgen.js';
-import { SKILLS, EVOLVE_AT, stageName, BAR_SIZE } from './skills.js';
+import { SKILLS, EVOLVE_AT, stageName, BAR_SIZE, LAST_ZONE, SKILL_ORDER, FUSIONS, FUSION_ORDER, CORE_ORDER, BRANCHES } from './skills.js';
 import { drawSlime, PALETTES, EVOLVED, skillIcons, SLOT_COLORS } from './creatureart.js';
 import { ZONE_NAMES, ZONE_NAMES_2, ZONE_NAMES_3, ZONE_NAMES_4 } from './worldgen.js';
 import { ENEMIES } from './skills.js';
@@ -99,11 +99,27 @@ export class Hud {
     if (ev.type === 'evolve') { this.refresh(); return this.banner(`${ev.p.name} evolved!`, ev.perk ? `${ev.name}: ${ev.perk}` : `Now a ${ev.name.toLowerCase()}. More hearts and stronger skills`); }
     if (ev.type === 'down') { this.refresh(); if (this.game.players.length > 1) this.toast(`${ev.p.name} is down. Stand next to them to revive.`); return; }
     if (ev.type === 'boss') { const b = ENEMIES[this.game.boss ? this.game.boss.type : 'golem']; $('#boss b').textContent = b.name; $('#boss').hidden = false; $('#boss').dataset.on = '1'; return this.banner(b.name, b.tip); }
+    if (ev.type === 'win' && ev.zone >= LAST_ZONE) { $('#boss').hidden = true; this.victory(); return; }
     if (ev.type === 'win') {
       $('#boss').hidden = true; $('#win').hidden = false;
       $('#winText').textContent = ['The golem\'s core made you a crystal slime, and a portal opened where it stood. Step in to reach Frostfen.', 'You beat the yeti and stole Blizzard. A portal opened in its cave: step in to reach the Ember caves.', 'You ate the ember drake and stole Inferno. A portal opened in its lair: step in to reach the Gloom marsh.', 'You ate the bog witch and stole Hex. You cleared every zone in this build!'][ev.zone - 1];
       return;
     }
+  }
+
+  // The end of the journey: who your slime became and what it did on the way.
+  victory() {
+    const G = this.game, p = G.localPlayers[0]; if (!p) return;
+    const own = p.skills.filter(k => !FUSIONS[k]).length, fused = p.skills.filter(k => FUSIONS[k]).length, mins = Math.max(1, Math.round((p.played || 0) / 60));
+    const form = BRANCHES[p.branch] ? BRANCHES[p.branch].name : stageName(p.stage);
+    $('#vText').textContent = `${p.name} began as a puddle in the Sunny meadow. It ate its way through four lands, beat the golem, the yeti, the ember drake and the bog witch, and ends its journey as a ${form}.`;
+    const rows = [['Form', form], ['Bosses beaten', '4 of 4'], ['Creatures eaten', p.eats || 0], ['Skills stolen', `${own} of ${SKILL_ORDER.length}`], ['Fusions made', `${fused} of ${FUSION_ORDER.length}`], ['Boss cores', `${(p.cores || []).length} of ${CORE_ORDER.length}`], ['Time played', mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`]];
+    $('#vStats').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+    const missing = SKILL_ORDER.length - own + FUSION_ORDER.length - fused;
+    $('#vNote').textContent = missing ? `${missing} skills and fusions are still out there. Keep playing to find them, or start a new slime and choose a different path.` : 'Every skill and fusion found. A perfect slime!';
+    const cv = $('#vFace'), g = cv.getContext('2d'); g.clearRect(0, 0, 48, 48);
+    drawSlime(g, p.stage === 3 ? EVOLVED[p.slot] : PALETTES[p.slot], 24, 40, { t: G.t, stage: p.stage, parts: p.parts || G.partsFor(p), glow: 0.9, lookX: 0.3, lookY: 0.2 });
+    $('#victory').hidden = false;
   }
 
   // Room code and everyone in the room, for online play.

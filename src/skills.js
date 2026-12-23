@@ -23,7 +23,7 @@ export const SKILLS = {
   burnnet: { name: 'Burning Net', cd: 1.6, role: 'Fusion', desc: 'A burning net that bursts on the first hit, holding and burning everything around it' },
   rhino: { name: 'Rhino Rush', cd: 2.2, role: 'Fusion', desc: 'A long armored charge. Nothing can hurt you while you rush, and it knocks enemies away' },
   thorns: { name: 'Thorn Bloom', cd: 3.6, role: 'Fusion', desc: 'Thorny roots burst up all around you in a poison cloud, holding everything close' },
-  shadow: { name: 'Shadow Hex', cd: 2.4, role: 'Fusion', desc: 'Slip through enemies as a shadow, then five curses fly out and chase them' }
+  shadow: { name: 'Shadow Hex', cd: 2.6, role: 'Fusion', desc: 'Slip through enemies as a shadow, then five curses fly out and chase them' }
 };
 // Two skills at level 5 can fuse into one stronger skill. The two parts stay in the book.
 export const FUSIONS = { icelance: ['water', 'frost'], burnnet: ['web', 'fireball'], rhino: ['horn', 'shell'], thorns: ['spore', 'roots'], shadow: ['phase', 'hex'] };
