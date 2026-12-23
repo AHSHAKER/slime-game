@@ -78,7 +78,21 @@ export class Renderer {
     this.drawLighting(camX, camY);
     g.drawImage(this.vig, 0, 0);
     if (G.flash > 0) { g.globalAlpha = Math.min(0.5, G.flash); px(g, C.wh, 0, 0, VIEW_W, VIEW_H); g.globalAlpha = 1; }
+    if (this.cursor) this.drawCursor();
     this.drawOverlay(camX, camY);
+  }
+
+  // A small pixel reticle where the mouse aims, with a dotted line from your slime.
+  drawCursor() {
+    const g = this.g, G = this.game, x = Math.round(this.cursor.x), y = Math.round(this.cursor.y), p = G.localPlayers[0], t = G.t;
+    if (p && !p.down) {
+      const sx = p.x - G.cam.x, sy = p.y - 5 - G.cam.y, d = Math.hypot(x - sx, y - sy), n = Math.min(10, Math.floor(d / 9));
+      g.globalAlpha = 0.35; for (let i = 2; i < n; i++) px(g, C.wh, Math.round(sx + (x - sx) * i / n), Math.round(sy + (y - sy) * i / n)); g.globalAlpha = 1;
+    }
+    const k = Math.floor(t * 4) % 2;
+    for (const [dx, dy, w, h] of [[-5 - k, 0, 3, 1], [3 + k, 0, 3, 1], [0, -5 - k, 1, 3], [0, 3 + k, 1, 3]]) { px(g, C.ink, x + dx - 1, y + dy - 1, w + 2, h + 2); }
+    for (const [dx, dy, w, h] of [[-5 - k, 0, 3, 1], [3 + k, 0, 3, 1], [0, -5 - k, 1, 3], [0, 3 + k, 1, 3]]) px(g, C.wh, x + dx, y + dy, w, h);
+    px(g, C.gold, x, y, 1, 1);
   }
 
   drawGroundFx(camX, camY) {

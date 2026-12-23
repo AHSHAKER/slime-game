@@ -285,6 +285,8 @@ export class Game {
     // skill selection
     const bar = this.barOf(p);
     if (inp.next) { p.sel = (p.sel + 1) % bar.length; this.events.push({ type: 'hud' }); }
+    if (inp.prev) { p.sel = (p.sel + bar.length - 1) % bar.length; this.events.push({ type: 'hud' }); }
+    p.mouseAim = inp.aim ? { x: this.cam.x + inp.aim.x, y: this.cam.y + inp.aim.y } : null;
     if (inp.slot >= 0 && inp.slot < bar.length) { p.sel = inp.slot; this.events.push({ type: 'hud' }); }
 
     // eating
@@ -345,6 +347,7 @@ export class Game {
     const mv = Math.hypot(inp.x || 0, inp.y || 0) > 0.1;
     p.moving = mv;
     if (mv) { p.face = { x: inp.x, y: inp.y }; const l = Math.hypot(p.face.x, p.face.y); p.face.x /= l; p.face.y /= l; }
+    if (p.mouseAim) { const dx = p.mouseAim.x - p.x, dy = p.mouseAim.y - (p.y - 5), l = Math.hypot(dx, dy); if (l > 3) p.face = { x: dx / l, y: dy / l }; } // the mouse aims
     const grip = !fly && tile === TILE.ICE ? 1.6 : 12; // ice is slippery
     if (grip < 2) speed *= 1.25;
     p.vx += ((inp.x || 0) * speed - p.vx) * Math.min(1, dt * grip);
@@ -388,7 +391,7 @@ export class Game {
     if (!k || p.cd[k] > 0) return;
     p.cd[k] = SKILLS[k].cd * (this.wears(p, 'frost') ? 0.8 : 1);
     const AIM = { water: 170, web: 140, frost: 100, fireball: 140, horn: 90, phase: 90, roots: 100, hex: 160 };
-    if (AIM[k] && !p.remote) p.face = this.aim(p, AIM[k]);
+    if (AIM[k] && !p.remote && !p.mouseAim) p.face = this.aim(p, AIM[k]); // the cursor wins over aim help
     const m = this.mul(p, k), f = p.face;
     this.kick.x += f.x * 3; this.kick.y += f.y * 3;
     if (k === 'bounce') { p.leap = { t: 0, dur: 0.36, dx: f.x, dy: f.y }; sfx.hop(); }
