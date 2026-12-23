@@ -18,13 +18,13 @@ const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const key = h => { const [r, g, b] = rgb(h); return (r << 16) | (g << 8) | b; };
 const KEEP_KEYS = new Set([...KEEP].map(key));
 export function recolor(cv, theme = 'frost') {
-  const FROST_RGB = MAP_RGB[theme], ember = theme === 'ember';
+  const FROST_RGB = MAP_RGB[theme], ember = theme === 'ember', bog = theme === 'bog';
   const g = cv.getContext('2d'), img = g.getImageData(0, 0, cv.width, cv.height), d = img.data;
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
     const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2], m = FROST_RGB.get(k);
     if (m) { d[i] = m[0]; d[i + 1] = m[1]; d[i + 2] = m[2]; }
-    else if (!KEEP_KEYS.has(k)) { const L = d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15; if (ember) { d[i] = Math.min(255, L * 0.9 + 10); d[i + 1] = L * 0.55; d[i + 2] = L * 0.5; } else { d[i] = Math.min(255, L * 0.82); d[i + 1] = Math.min(255, L * 0.95); d[i + 2] = Math.min(255, L * 1.2 + 20); } }
+    else if (!KEEP_KEYS.has(k)) { const L = d[i] * 0.3 + d[i + 1] * 0.55 + d[i + 2] * 0.15; if (ember) { d[i] = Math.min(255, L * 0.9 + 10); d[i + 1] = L * 0.55; d[i + 2] = L * 0.5; } else if (bog) { d[i] = L * 0.72; d[i + 1] = Math.min(255, L * 0.86); d[i + 2] = L * 0.78; } else { d[i] = Math.min(255, L * 0.82); d[i + 1] = Math.min(255, L * 0.95); d[i + 2] = Math.min(255, L * 1.2 + 20); } }
   }
   g.putImageData(img, 0, 0);
   return cv;
@@ -36,12 +36,20 @@ const EMBER = {
   '#733e39': '#2e2020', '#b86f50': '#6d5850', '#e4a672': '#8a7268', '#3e2731': '#160c0e', '#ead4aa': '#3a2c2c', '#d9b98a': '#2a1e20',
   '#3a4466': '#2a2034', '#5a6988': '#3e3248', '#8b9bb4': '#5a4a66', '#2a2236': '#140a0c'
 };
-const MAPS = { frost: FROST, ember: EMBER };
+// The Gloom marsh: murky greens, grey stone and black water.
+const BOG = {
+  '#193c3e': '#121a1c', '#265c42': '#1e2c2a', '#3e8948': '#334236', '#63c74d': '#4c5c42', '#9cc94a': '#66744a', '#47924e': '#3a4a3a', '#377f43': '#2e3c32',
+  '#56a845': '#42523c', '#4f7a3a': '#3e5a36', '#3d6b2f': '#2a3a2a', '#6a9a3a': '#5a6a3a', '#1e4d3a': '#1a2a24',
+  '#733e39': '#3e2a30', '#b86f50': '#5e4a4e', '#e4a672': '#7a6a6e', '#3e2731': '#1e1418', '#ead4aa': '#5a6a5a', '#d9b98a': '#4a5a4a',
+  '#3a4466': '#343a4a', '#5a6988': '#4a5266', '#8b9bb4': '#6a7488', '#2a2236': '#1a1a26'
+};
+const MAPS = { frost: FROST, ember: EMBER, bog: BOG };
 const MAP_RGB = {};
 for (const [name, m] of Object.entries(MAPS)) MAP_RGB[name] = new Map(Object.entries(m).map(([a, b]) => [key(a), rgb(b)]));
 // Colours drawn straight into objects (grass tufts, reeds, moss) per theme.
 let K = C;
 const KF = { ...C, g0: '#3a5a7a', g1: '#8aa8c4', g2: '#dce9f3', g3: '#ffffff', g4: '#eef6ff', moss: '#a9cde8' };
+const KB = { ...C, g0: '#141c1e', g1: '#22342e', g2: '#4e6440', g3: '#7a8a52', g4: '#9aa86a', moss: '#3e5a36' };
 const KE = { ...C, g0: '#1e0f10', g1: '#3a201c', g2: '#6b3a2a', g3: '#c25a2a', g4: '#e4783a', moss: '#8a3a20' };
 
 // ---------- ground layer (drawn once) ----------
@@ -82,6 +90,7 @@ export function renderGround(world) {
     if (t !== CLIFF && nb(0, -1) === CLIFF) { g.globalAlpha = 0.35; px(g, C.ink, ox, oy, T, 3); g.globalAlpha = 0.18; px(g, C.ink, ox, oy + 3, T, 2); g.globalAlpha = 1; }
   }
   if (world.theme === 'ember') recolor(cv, 'ember');
+  if (world.theme === 'bog') recolor(cv, 'bog');
   if (world.theme === 'frost') {
     recolor(cv, 'frost');
     for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) if (get(tx, ty) === ICE) drawIce(g, tx * T, ty * T, R, (i, j) => get(tx + i, ty + j));
@@ -202,6 +211,7 @@ function drawBridge(g, ox, oy, nb) {
 export function drawWater(g, world, x0, y0, x1, y1, camX, camY, t) {
   const { get } = world;
   if (world.theme === 'ember') return drawLava(g, world, x0, y0, x1, y1, camX, camY, t);
+  if (world.theme === 'bog') return drawBog(g, world, x0, y0, x1, y1, camX, camY, t);
   const tick = Math.floor(t * 4), foam = Math.floor(t * 5);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     const tl = get(tx, ty);
@@ -245,11 +255,29 @@ function drawLava(g, world, x0, y0, x1, y1, camX, camY, t) {
   }
 }
 
+// Bog: dark still water, slow bubbles and a scummy edge.
+function drawBog(g, world, x0, y0, x1, y1, camX, camY, t) {
+  const { get } = world, tick = Math.floor(t * 1.5);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const tl = get(tx, ty); if (!isWater(tl)) continue;
+    const ox = tx * T - camX, oy = ty * T - camY, deep = tl === DEEP;
+    px(g, deep ? '#101618' : '#24302a', ox, oy, T, T);
+    for (let k = 0; k < 3; k++) { const sx = (k * 7 + tx * 5 + tick + k * 3) % 13, sy = (k * 5 + ty * 3 + k * 4) % 14; px(g, deep ? '#1c2826' : '#34443a', ox + sx, oy + sy + 1, 3, 1); }
+    const b = (tx * 7 + ty * 13 + tick) % 23; if (b < 2) { px(g, '#7a8a52', ox + (tx * 5) % 12 + 2, oy + (ty * 3) % 10 + 3 - b, 2, 1); px(g, '#9aa86a', ox + (tx * 5) % 12 + 2, oy + (ty * 3) % 10 + 2 - b); }
+    const land = (i, j) => { const n = get(tx + i, ty + j); return n >= 0 && !isWater(n) && n !== BRIDGE; };
+    const c = k => (k + tx + ty) % 4 < 2 ? '#5a6e46' : '#3e5a36';
+    if (land(0, -1)) for (let k = 0; k < T; k++) px(g, c(k), ox + k, oy, 1, 2);
+    if (land(0, 1)) for (let k = 0; k < T; k++) px(g, c(k + 3), ox + k, oy + T - 1, 1, 1);
+    if (land(-1, 0)) for (let k = 0; k < T; k++) px(g, c(k + 1), ox, oy + k, 1, 1);
+    if (land(1, 0)) for (let k = 0; k < T; k++) px(g, c(k + 2), ox + T - 1, oy + k, 1, 1);
+  }
+}
+
 // ---------- object sprites ----------
 const ART = {};
 const ART_BY_THEME = {};
 export function setTheme(theme) {
-  K = theme === 'frost' ? KF : theme === 'ember' ? KE : C;
+  K = theme === 'frost' ? KF : theme === 'ember' ? KE : theme === 'bog' ? KB : C;
   if (!ART_BY_THEME[theme]) {
     const base = ART_BY_THEME.green, out = {};
     for (const [k, v] of Object.entries(base)) out[k] = Array.isArray(v) ? v.map(c => recolor(copy(c), theme)) : recolor(copy(v), theme);

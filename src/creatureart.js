@@ -170,6 +170,11 @@ export function drawSlime(g, pal, cx, cy, o) {
     const big = boost('beetle') > 1, sy = Y0 - Math.round(h * 0.2);
     for (let i = -1; i <= 1; i++) { const sx2 = X0 + i * Math.round(w * 0.45); px(g, C.ink, sx2 - 2, sy - 3, 5, big ? 4 : 3); px(g, '#5a4a66', sx2 - 1, sy - 2, 3, big ? 2 : 1); if (big) px(g, C.org, sx2, sy - 2); }
   }
+  // roots: a little sprout on top
+  if (parts.sprout) { const sx = X0 + Math.round(w * 0.25), sy = Y0 - Math.round(h * 0.95); px(g, '#3d6b2f', sx, sy - 3, 1, 3); px(g, '#63c74d', sx - 2, sy - 4, 2, 1); px(g, '#63c74d', sx + 1, sy - 5, 2, 1); }
+  // hex: a small witch hat
+  if (parts.hat) { const hx = X0 - 1, hy = Y0 - Math.round(h * 0.9); px(g, C.ink, hx - 6, hy - 1, 13, 3); px(g, '#5a2a6a', hx - 5, hy, 11, 1);
+    for (let j = 1; j <= 5; j++) { const ww = Math.max(1, 7 - j * 1.4) | 0; px(g, C.ink, hx - (ww >> 1) - 1 + (j >> 2), hy - j - 1, ww + 2, 1); px(g, '#5a2a6a', hx - (ww >> 1) + (j >> 2), hy - j - 1, ww, 1); } px(g, C.yel, hx - 2, hy - 2, 5, 1); }
   // shell guard bubble
   if (parts.guard) { g.globalAlpha = 0.5; g.strokeStyle = '#f77622'; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, by - h, w + 5, h + 5, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
   // frost: a floating ring of snowflakes
@@ -273,6 +278,15 @@ export function buildEnemyArt() {
   A.drake = two(sprite(drakeUp, dp), sprite(drakeDown, dp));
   A.drakeSleep = sprite(["..................................", "......................kk...k......", ".....................kyyk.kyk.....", "......................kkykykkk....", ".......................klhlhhhkkk.", "..........kkkk...k....khlllkklhhhk", ".......kkkmmmmkkkmk.kkklllllllllk.", "......kmmmmmvvvhmmmkvhhllllllllllk", ".......kkhhvvvvlmmvvlllllllooooook", ".k.......kmmlvvvhvvvlvllokkkkkkkk.", "kyk.....kkkkllllvlvvlvllok........", "yrk..kkkrrhhllllllllllllok........", "rrkkkrrrrllllllllllllllok.........", "kkrrrrrrkllllllllllllllok.........", ".krrrkkkhlllllllllllllllk.........", "..kkk...kllloooooooolllk..........", "........klollloooooolllk..........", "........krollloooooolllk..........", "........krrllloooooolllk..........", "........krrlllkkkkrrlllk..........", "........krrlllk..krrlllk..........", ".........kkkkk....kkkkk...........", "........kykykyk..kykykyk..........", ".........k.k.k....k.k.k..........."], dp);
   A.fireball = sprite(['.yy.', 'yoyo', 'oyoo', '.oo.'], { y: '#fee761', o: '#f77622' });
+  const ghp = { k: C.ink, w: '#c0f0e0', h: '#ffffff', t: '#7ab8a8' };
+  A.ghost = two(sprite(["...kkkkk...", "..khhhhhk..", ".khwwwwwhk.", ".kwwwwwwwk.", "khwkwwwkwhk", "kwwkwwwkwwk", "kwwwwwwwwwk", "kttttkttttk", "ktttttttttk", "ktttttttttk", ".kkkkkkkkk.", "..........."], ghp), sprite(["...kkkkk...", "..khhhhhk..", ".khwwwwwhk.", ".kwwwwwwwk.", "khwkwwwkwhk", "kwwkwwwkwwk", "kwwwwwwwwwk", "kttttkttttk", "ktttttttttk", "ktttttttttk", ".kkkkkkkkk.", "..........."], ghp));
+  const trp = { k: C.ink, g: '#3e8948', G: '#63c74d', b: '#733e39', d: '#3e2731', y: '#fee761' };
+  A.treant = two(sprite(["...kkkkkkkkk..", "..kGGGGGGGGGk.", ".kGGggggggGgGk", ".kgggggggGgggk", ".kggGggGgggggk", "kGgggggggggggk", "kbkgbbbbbdgggk", ".kbkbbbbbdkkbk", ".kbbbybbydbbk.", "..kkbbbbbdbk..", "...kbkkkkdk...", "...kbbbbbdk...", "...kbbbbbdk...", "...kbbkkbdk...", "..kbbbkkbdbk..", "...kkk..kkk..."], trp), sprite(["...kkkkkkkkk..", "..kGGGGGGGGGk.", ".kGGggggggGgGk", ".kgggggggGgggk", ".kggGggGgggggk", ".kgggggggggggk", "kGkgbbbbbdggbk", "kbkkbbbbbdkbk.", ".kbbbybbydbbk.", "..kbbbbbbdkk..", "...kbkkkkdk...", "...kbbbbbdk...", "...kbbbbbdk...", "...kbbkkbdk...", "..kbbbkkbdbk..", "...kkk..kkk..."], trp));
+  const wtp = { k: C.ink, y: '#fee761', r: '#3e2a48', q: '#68386c', f: '#8fc46a', n: '#5a8a3a', m: '#2a2236', p: '#5a2a6a', s: '#733e39', o: '#63c74d', h: '#ffffff' };
+  A.witch = two(sprite(["............kpk.......", "...........kpk........", "..........kppk........", ".........kppppk.......", "........kpppppk.......", "........kpppppk....k..", "........kpppppk...kok.", "....kkkkyyyyyyykkkohok", "...kppppppppppppppoook", "....kkkmkfffffkmkkkok.", "......kmfyfffyfmk.ksk.", "......kmfffnfffmk.ksk.", ".....kmmkfknkfkmmkksk.", "......krqrfffrqkk.ksk.", "....kkkrrrrqrrrk.kfsk.", "...kffqrrrrqrrrqk.ksk.", "....kkrrrrrqrrrrk.ksk.", ".....krrrrrqrrrrk.ksk.", "....kqrrrrrqrrrrqkksk.", "....krrrrrrqrrrrrkksk.", "....krrrrrrqrrrrrkksk.", "...kqrrrrrrqrrrrrqksk.", "...kqqqqqqqqqqqqqqksk.", "....kkkkkkkkkkkkkkksk.", "..................ksk.", "...................k.."], wtp), sprite(["............kpk.......", "...........kpk........", "..........kppk........", ".........kppppk.......", "........kpppppk.......", "........kpppppk....k..", "........kpppppk...kok.", "....kkkkyyyyyyykkkohok", "...kppppppppppppppoook", "....kkkmkfffffkmkkkok.", "......kmfyfffyfmk.ksk.", "......kmfffnfffmk.ksk.", ".....kmmkfknkfkmmkksk.", "......krqrfffrqkk.ksk.", "....kkkrrrrqrrrk..ksk.", "...kffqrrrrqrrrqkkfsk.", "....kkrrrrrqrrrrk.ksk.", ".....krrrrrqrrrrk.ksk.", "....kqrrrrrqrrrrqkksk.", "....krrrrrrqrrrrrkksk.", "....krrrrrrqrrrrrkksk.", "...kqrrrrrrqrrrrrqksk.", "...kqqqqqqqqqqqqqqksk.", "....kkkkkkkkkkkkkkksk.", "..................ksk.", "...................k.."], wtp));
+  A.witchSleep = sprite(["............kpk.......", "...........kpk........", "..........kppk........", ".........kppppk.......", "........kpppppk.......", "........kpppppk....k..", "........kpppppk...kok.", "....kkkkyyyyyyykkkohok", "...kppppppppppppppoook", "....kkkmkfffffkmkkkok.", "......kmfkfffkfmk.ksk.", "......kmfffnfffmk.ksk.", ".....kmmkfknkfkmmkksk.", "......krqrfffrqkk.ksk.", "....kkkrrrrqrrrk.kfsk.", "...kffqrrrrqrrrqk.ksk.", "....kkrrrrrqrrrrk.ksk.", ".....krrrrrqrrrrk.ksk.", "....kqrrrrrqrrrrqkksk.", "....krrrrrrqrrrrrkksk.", "....krrrrrrqrrrrrkksk.", "...kqrrrrrrqrrrrrqksk.", "...kqqqqqqqqqqqqqqksk.", "....kkkkkkkkkkkkkkksk.", "..................ksk.", "...................k.."], wtp);
+  A.hex = sprite(['.pp.', 'pggp', 'pggp', '.pp.'], { p: '#7b4fd0', g: '#b59cf5' });
+  A.curse = sprite(['.kgk.', 'kgGgk', 'gGwGg', 'kgGgk', '.kgk.'], { k: '#1e4d3a', g: '#3e8948', G: '#63c74d', w: '#d8ffb0' });
   A.ember = sprite(['.o.', 'oyo', '.o.'], { o: '#e4572e', y: '#feae34' });
   A.icicle = sprite(['wcw', 'wcw', '.c.', '.c.'], { w: '#eef6ff', c: '#8ec5ec' });
   A.frostbolt = sprite(['.c.', 'cwc', '.c.'], { c: '#2ce8f5', w: C.wh });
@@ -308,6 +322,9 @@ export function skillIcons() {
     fireball: url(sprite(['...yy..', '..yoyy.', '.yooyoy', 'yoooooy', '.oooooo', '..ooooo', '...ooo.'], { y: '#fee761', o: '#f77622' })),
     shell: url(sprite(['..sss..', '.slsls.', 'slsssls', 'sssssss', '.ssssss'], { s: '#5a4a66', l: '#f77622' })),
     inferno: url(sprite(['.o.o.o.', 'oyoyoyo', 'yooooyo', 'o.....o', 'yooooyo', 'oyoyoyo'], { y: '#fee761', o: '#e4572e' })),
+    phase: url(sprite(['..ww...', '.wkwk..', 'wwwww.w', 'wwwww.w', 'w.w.w.w'], { w: '#c0f0e0', k: C.ink })),
+    roots: url(sprite(['.g...g.', '.gg.gg.', '..bgb..', 'b.bbb.b', 'bbbbbbb'], { g: '#63c74d', b: '#733e39' })),
+    hex: url(sprite(['...p...', '..ppp..', '.ppgpp.', 'pyyyyyp', '..ggg..'], { p: '#7b4fd0', y: '#fee761', g: '#63c74d' })),
     blizzard: url(sprite(['..cccc..', '.cwwwwc.', 'cwwwwwwc', '.cccccc.', 'w.w..w.w', '.w..w..w'], { c: '#8ec5ec', w: C.wh })),
     crystal: url(sprite(['..c..', '.clc.', '.clc.', 'cclcc', 'clccc', '.ccc.'], { c: C.vio, l: C.lil })),
     lock: url(sprite(['.sss.', 's...s', 'sssss', 'ssdss', 'sssss'], { s: C.s2, d: C.s0 })),

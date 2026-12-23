@@ -12,11 +12,14 @@ export const SKILLS = {
   frost: { name: 'Frost Breath', cd: 1.4, desc: 'A cone of ice shards that freezes enemies' },
   fireball: { name: 'Fireball', cd: 1.3, desc: 'A fireball that bursts and sets enemies burning' },
   shell: { name: 'Shell Guard', cd: 6, desc: 'A rock shell for 3 seconds: half damage, and spikes hurt attackers' },
+  phase: { name: 'Phase', cd: 2.2, desc: 'Blink forward through enemies, hurting them; nothing can hit you mid-blink' },
+  roots: { name: 'Roots', cd: 3, desc: 'Roots burst up in a line ahead and hold enemies in place' },
+  hex: { name: 'Hex', cd: 2.5, desc: 'Three cursed bolts that chase the nearest enemies' },
   inferno: { name: 'Inferno', cd: 8, desc: 'Three rings of fire burst out around you' },
   blizzard: { name: 'Blizzard', cd: 7, desc: 'A storm that follows you and hits everything near' },
   crystal: { name: 'Crystal Shards', cd: 2.4, desc: 'Burst of crystal shards all around' }
 };
-export const SKILL_ORDER = ['bounce', 'spore', 'horn', 'wings', 'water', 'web', 'tail', 'pounce', 'frost', 'fireball', 'shell', 'crystal', 'blizzard', 'inferno'];
+export const SKILL_ORDER = ['bounce', 'spore', 'horn', 'wings', 'water', 'web', 'tail', 'pounce', 'frost', 'fireball', 'shell', 'phase', 'roots', 'crystal', 'blizzard', 'inferno', 'hex'];
 
 // What each enemy is like, and which skill you steal by eating it.
 export const ENEMIES = {
@@ -33,6 +36,9 @@ export const ENEMIES = {
   imp: { hp: 12, r: 5, speed: 38, dmg: 1, essence: 16, skill: 'fireball', name: 'Fire imp', flies: true },
   beetle: { hp: 26, r: 7, speed: 22, dmg: 2, essence: 20, skill: 'shell', name: 'Magma beetle', armor: 0.5 },
   drake: { hp: 1100, r: 18, speed: 30, dmg: 3, essence: 0, skill: 'inferno', name: 'Ember drake', boss: true, tip: 'Stay out of its breath. It lands tired after a dive', flies: true },
+  ghost: { hp: 14, r: 5, speed: 40, dmg: 1, essence: 18, skill: 'phase', name: 'Bog ghost', flies: true },
+  treant: { hp: 34, r: 8, speed: 18, dmg: 2, essence: 22, skill: 'roots', name: 'Treant' },
+  witch: { hp: 1000, r: 16, speed: 30, dmg: 3, essence: 0, skill: 'hex', name: 'Bog witch', boss: true, flies: true, tip: 'Dodge her curse orbs. She rests after each teleport' },
   yeti: { hp: 900, r: 18, speed: 26, dmg: 3, essence: 0, skill: 'blizzard', name: 'Yeti', boss: true, tip: 'Dodge its charge into a wall, then hit it while it is dizzy' }
 };
 
@@ -57,10 +63,17 @@ export const SPAWNS = {
     pond: [['imp', 3]],
     ruins: [['bat', 2], ['beetle', 2]],
     field: [['beetle', 4]]
+  },
+  4: {
+    meadow: [['ghost', 3], ['treant', 1]],
+    forest: [['treant', 2], ['ghost', 2]],
+    pond: [['ghost', 2], ['frog', 2]],
+    ruins: [['treant', 2], ['bat', 2]],
+    field: [['treant', 3]]
   }
 };
-export const BOSS_OF_ZONE = { 1: 'golem', 2: 'yeti', 3: 'drake' };
-export const LAST_ZONE = 3;
+export const BOSS_OF_ZONE = { 1: 'golem', 2: 'yeti', 3: 'drake', 4: 'witch' };
+export const LAST_ZONE = 4;
 export const isBoss = e => !!(ENEMIES[e.type] && ENEMIES[e.type].boss);
 
 export const STAGE_NAMES = { 1: 'Slime', 2: 'Big slime', 3: 'Crystal slime' };
@@ -76,7 +89,9 @@ export const BRANCHES = {
   wolf: { name: 'Fang slime', skill: 'pounce', perk: 'Pounce reaches farther and bites harder' },
   wisp: { name: 'Frost slime', skill: 'frost', perk: 'Frost Breath fires twice the shards' },
   imp: { name: 'Ember slime', skill: 'fireball', perk: 'Fireballs burst wider and burn longer' },
-  beetle: { name: 'Shell slime', skill: 'shell', perk: 'Shell Guard lasts twice as long, plus an extra heart' }
+  beetle: { name: 'Shell slime', skill: 'shell', perk: 'Shell Guard lasts twice as long, plus an extra heart' },
+  ghost: { name: 'Phantom slime', skill: 'phase', perk: 'Phase blinks twice as far' },
+  treant: { name: 'Grove slime', skill: 'roots', perk: 'Roots reach farther, plus an extra heart' }
 };
 export const BRANCH_KEYS = Object.keys(BRANCHES);
 export function stageName(p) {

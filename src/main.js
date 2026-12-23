@@ -62,7 +62,7 @@ function begin(bannerSub, zone = 1) {
   state = 'play'; $('#title').hidden = true;
   if (zone > 1) { game.loadZone(zone); game.events = game.events.filter(e => e.type !== 'newZone'); ren.rebuild(); hud.handle({ type: 'newZone', zone }); }
   hud.refresh();
-  hud.banner(['Sunny meadow', 'Frostfen', 'Ember caves'][game.zone - 1], bannerSub || (zone > 1 ? 'Back where you left off' : 'Hit an enemy until it is dazed, then eat it'));
+  hud.banner(['Sunny meadow', 'Frostfen', 'Ember caves', 'Gloom marsh'][game.zone - 1], bannerSub || (zone > 1 ? 'Back where you left off' : 'Hit an enemy until it is dazed, then eat it'));
 }
 function startSolo() {
   unlockAudio(); if (state !== 'title') return;
@@ -135,8 +135,8 @@ function loop(now) {
     if (game.hitstop > 0) { game.hitstop -= dt; if (game.net) game.net.tick(dt); }
     else game.update(dt, inputs);
     const near = game.boss && game.boss.state !== 'sleep' && game.boss.state !== 'final' && !game.won && game.localPlayers.some(p => p.y < 13 * 16);
-    playMusic(near ? 'boss' : ['meadow', 'frost', 'ember'][game.zone - 1] || 'meadow');
-    while (game.events.length) { const ev = game.events.shift(); if (ev.type === 'newZone') { ren.rebuild(); hud.banner(['Sunny valley', 'Frostfen', 'Ember caves'][ev.zone - 1], ['', 'Beat 12 creatures to crack the ice gate', 'Beat 10 creatures to open the basalt gate. Lava burns!'][ev.zone - 1]); } hud.handle(ev); }
+    playMusic(near ? 'boss' : ['meadow', 'frost', 'ember', 'frost'][game.zone - 1] || 'meadow');
+    while (game.events.length) { const ev = game.events.shift(); if (ev.type === 'newZone') { ren.rebuild(); hud.banner(['Sunny valley', 'Frostfen', 'Ember caves', 'Gloom marsh'][ev.zone - 1], ['', 'Beat 12 creatures to crack the ice gate', 'Beat 10 creatures to open the basalt gate. Lava burns!', 'Beat 10 creatures to clear the bramble gate. The bog slows you'][ev.zone - 1]); } hud.handle(ev); }
     hud.tick(dt);
     saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }
   } else if (state === 'pause') {
