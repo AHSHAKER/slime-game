@@ -219,7 +219,7 @@ export class Game {
         const far = this.players.every(p => Math.hypot(p.x - x, p.y - y) > (initial ? 110 : 170));
         const off = initial || x < this.cam.x - 24 || x > this.cam.x + VIEW_W + 24 || y < this.cam.y - 24 || y > this.cam.y + VIEW_H + 24;
         if (!far || !off) continue;
-        const e = this.makeEnemy(type, x, y); if (this.R() < 0.07) this.makeElite(e); e.maxHp = e.hp; this.enemies.push(e); have++;
+        const e = this.makeEnemy(type, x, y); if (this.R() < 0.07 && this.players.some(q => q.stage >= 2)) this.makeElite(e); /* no elders before your first evolution */ e.maxHp = e.hp; this.enemies.push(e); have++;
         if (!initial) break; // trickle back one at a time
       }
     }
@@ -600,6 +600,21 @@ export class Game {
     if (this.zone > 1 && !this.gate.open && [4, 8].includes(this.zoneKills)) this.events.push({ type: 'toast', text: `The ${['', '', 'ice', 'basalt', 'bramble'][this.zone]} gate cracks (${this.zoneKills} of ${need} creatures beaten).` });
   }
   gateNeed() { return this.zone === 2 ? 12 : 10; }
+  // What to do next, in one short line for the quest tracker.
+  objective(p) {
+    const LANDS = ['Sunny meadow', 'Frostfen', 'Ember caves', 'Gloom marsh'], b = this.boss, name = b ? ENEMIES[b.type].name : 'boss';
+    const gateName = ['the hollow', 'the ice gate', 'the basalt gate', 'the bramble gate'][this.zone - 1];
+    if (this.won) return this.zone < LAST_ZONE ? `Step into the portal to reach the ${LANDS[this.zone]}` : 'Every land is cleared. Hunt elders and find the skills you are missing';
+    if (!this.gate.open) {
+      if (this.zone === 1) return p && p.stage === 1 ? `Eat creatures to evolve (${Math.floor(100 * p.essence / EVOLVE_AT)}%) and open the hollow` : 'Evolve to open the hollow in the north';
+      if (this.mode === 'client') return `Beat creatures to open ${gateName}`;
+      const left = Math.max(0, this.gateNeed() - this.zoneKills);
+      return `Beat ${left} more creature${left === 1 ? '' : 's'} to open ${gateName}`;
+    }
+    if (b && b.state === 'final') return `The ${name} is beaten. Get close and eat it!`;
+    if (b && b.state !== 'sleep') return `Beat the ${name}`;
+    return `The way north is open. Find the ${name}`;
+  }
   remoteEat(p, eid) {
     const e = this.enemies.find(x => x.id === eid);
     if (!e || !this.edible(e) || Math.hypot(e.x - p.x, e.y - p.y) > 70) { this.net.send('deny', p.peer, eid); return; }

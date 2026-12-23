@@ -26,7 +26,7 @@ then visit http://localhost:8000. Add `?seed=42` to the address for a different 
 | Eat or use | F or right click | A or a trigger |
 | Skill book | Tab or B | |
 
-Local co-op: while Player 1 plays on the keyboard, any button on a gamepad adds Player 2 (with two gamepads, the second one joins). P pauses, M mutes, N turns music on or off. Phones get an on-screen stick.
+Local co-op: while Player 1 plays on the keyboard, press Start on a gamepad to add Player 2; any other button gives that pad to Player 1. With two gamepads, any button on the second one adds Player 2. P pauses, M mutes, N turns music on or off. Phones get an on-screen stick.
 
 ### Online co-op (2 to 5 players)
 

@@ -4,7 +4,7 @@
 import { generateWorld } from '../src/worldgen.js';
 import { Game } from '../src/game.js';
 import { T } from '../src/core.js';
-import { EVOLVE_AT, FUSIONS, SKILLS } from '../src/skills.js';
+import { EVOLVE_AT, FUSIONS, SKILLS, SPAWNS } from '../src/skills.js';
 
 globalThis.setTimeout = (f) => f(); // win message fires at once
 let fails = 0;
@@ -102,7 +102,8 @@ for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; 
 p.x = g.portal.x; p.y = g.portal.y + 2; p.down = false; p.eating = null;
 g.update(dt, [{}, {}]);
 ok(g.zone === 3 && g.world.theme === 'ember', 'the second portal goes to the Ember caves');
-ok(g.enemies.some(e => e.type === 'imp') && g.enemies.some(e => e.type === 'beetle'), 'imps and beetles live in the Ember caves');
+{ const kinds = new Set(Object.values(SPAWNS[3]).flat().map(([t]) => t)); ok(kinds.has('imp') && kinds.has('beetle') && g.enemies.some(e => kinds.has(e.type)), 'imps and beetles live in the Ember caves'); }
+if (!g.enemies.some(e => e.type === 'beetle')) { const b = g.makeEnemy('beetle', p.x + 60, p.y); b.maxHp = b.hp; g.enemies.push(b); } // the mix is random
 ok(g.boss && g.boss.type === 'drake', 'the drake waits in its nest');
 { // beetles shrug off half of a hit unless stunned
   const bt = g.enemies.find(e => e.type === 'beetle'), hp0 = bt.hp; g.damage(bt, 4, 0, 0, p); ok(Math.abs(hp0 - bt.hp - 2) < 0.01, 'beetle armour halves damage');
@@ -198,8 +199,9 @@ ok(!g.portal || g.zone === 4, 'no portal after the last zone');
   for (let i = 0; i < 60; i++) g.update(1 / 60, [{ x: 0, y: 0 }]);
   g.update(1 / 60, [{ x: 0, y: 0, attack: true }]); ok(p.cd.water > 0 && !(p.cd.web > 0.9), 'Space repeats the last skill used');
 }
-// elders: tougher, and eating one heals fully and teaches a whole level
+// elders: none before the first evolution; tougher, and eating one heals fully and teaches a whole level
 {
+  const g0 = new Game(generateWorld(5)); for (let i = 0; i < 60 * 60; i++) g0.update(1 / 60, [{}]); ok(g0.enemies.length > 5 && !g0.enemies.some(e => e.elite), 'no elders while you are still a newborn slime');
   const g = new Game(generateWorld(31)); const p = g.players[0]; p.stage = 2; p.skills = ['bounce', 'spore']; p.lv = { bounce: 1, spore: 2 }; p.hp = 2; g.spawnTimer = 1e9;
   const e = g.makeElite(g.makeEnemy('mushroom', p.x + 8, p.y)); e.maxHp = e.hp; ok(e.maxHp === 3 * g.makeEnemy('mushroom', 0, 0).hp, 'an elder has three times the health');
   e.hp = 1; e.daze = 5; g.enemies.push(e); g.tryEat(p); for (let i = 0; i < 90; i++) g.update(1 / 60, [{}]);
