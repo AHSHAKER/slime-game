@@ -9,6 +9,7 @@ import { Hud } from './hud.js';
 import { letGo, touch, readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
 import { unlockAudio, toggleMute, isMuted, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode, onRtcNote } from './net.js';
+import { ONLINE } from './online-config.js';
 import { BOSS_OF_ZONE, BAR_SIZE, STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
 import { SkillBook } from './book.js';
@@ -167,6 +168,21 @@ $('#tgCopy').addEventListener('click', () => {
   const done = () => { $('#tgNote').textContent = `Copied ${code}. Send it to your friends.`; };
   try { navigator.clipboard.writeText(code).then(done, () => { $('#tgNote').textContent = `Your code is ${code}.`; }); } catch { $('#tgNote').textContent = `Your code is ${code}.`; }
 });
+// Save codes: move a slime between the claude.ai page, the game's own page and other devices
+$('#saveCopy').addEventListener('click', () => {
+  if (state === 'play' || state === 'pause') save();
+  const raw = localStorage.getItem('slime-progress-solo'); if (!raw) { $('#saveNote').textContent = 'There is no slime saved yet.'; return; }
+  const code = 'SLIME1:' + btoa(unescape(encodeURIComponent(raw)));
+  const ok = () => { $('#saveNote').textContent = 'Save code copied. Paste it in Settings on the other page.'; };
+  try { navigator.clipboard.writeText(code).then(ok, () => { $('#saveIn').value = code; $('#saveIn').select(); $('#saveNote').textContent = 'Copy the code from the box.'; }); } catch { $('#saveIn').value = code; }
+});
+$('#saveLoad').addEventListener('click', () => {
+  const v = $('#saveIn').value.trim(); let p = null;
+  try { if (v.startsWith('SLIME1:')) p = JSON.parse(decodeURIComponent(escape(atob(v.slice(7))))); } catch { p = null; }
+  if (!p || typeof p !== 'object' || !Array.isArray(p.skills)) { $('#saveNote').textContent = 'That is not a slime save code.'; return; }
+  localStorage.setItem('slime-progress-solo', JSON.stringify(p)); $('#saveNote').textContent = 'Slime loaded. Restarting...';
+  setTimeout(() => location.reload(), 700);
+});
 // Settings: sound, music and full screen, remembered on this device
 function showSettings() { $('#optSound').checked = !isMuted(); $('#optMusic').checked = musicOn(); }
 $('#optSound').addEventListener('change', e => { if (e.target.checked === isMuted()) toggleMute(); store.set('slime-sound', e.target.checked ? 1 : 0); });
@@ -225,13 +241,17 @@ const ONLINE_WHY = {
 };
 $('#netNote').textContent = 'Checking online play...';
 const slowNet = setTimeout(() => { if (!transport) $('#netNote').textContent = 'Still checking online play...'; }, 6000);
-onRtcNote(text => hud.toast(text));
+onRtcNote(text => { window.__rtcNote = text; hud.toast(text); });
 openTransport(20000).then(t => {
   clearTimeout(slowNet); transport = t || { kind: 'none' };
   const kind = transport.kind, ok = !!transport.join;
   if (kind === 'rtc') { $('#tgStep2').textContent = 'Friends open this same game page. No account is needed.'; for (const el of document.querySelectorAll('.claude-row')) el.hidden = true; }
   $('#netNote').textContent = kind === 'room' || kind === 'rtc' ? 'Online play is on: press Play together.' : kind === 'denied' ? 'Online play is not available for you here. Play together says why.' : kind === 'tabs' ? 'Online rooms only link tabs of this browser here.' : '';
   $('#tgWhy').textContent = ONLINE_WHY[kind] || ONLINE_WHY.none;
+  if (kind === 'denied' && ONLINE.pageUrl) { // point to the game's own page, where nobody needs an account
+    const a = document.createElement('a'); a.href = ONLINE.pageUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'the game\'s own page';
+    $('#tgWhy').append(' Or play together on ', a, ', where no account is needed (move your slime with a save code from Settings).');
+  }
   $('#hostBtn').disabled = !ok; $('#joinBtn').disabled = !ok; $('#codeIn').disabled = !ok;
   $('#tgChoices').classList.toggle('off', !ok);
   // came back from a game to host or join
