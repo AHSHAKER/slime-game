@@ -28,12 +28,12 @@ export const ENEMIES = {
   lizard: { hp: 10, r: 6, speed: 32, dmg: 2, essence: 16, skill: 'tail', name: 'Sand lizard' },
   pebble: { hp: 4, r: 4, speed: 34, dmg: 1, essence: 4, skill: null, name: 'Pebble' },
   golem: { hp: 240, r: 18, speed: 22, dmg: 2, essence: 0, skill: 'crystal', name: 'Stone golem', boss: true, tip: 'Jump over its shockwaves. Hit it hard while it rests' },
-  wolf: { hp: 12, r: 6, speed: 46, dmg: 2, essence: 18, skill: 'pounce', name: 'Snow wolf' },
-  wisp: { hp: 6, r: 5, speed: 34, dmg: 1, essence: 14, skill: 'frost', name: 'Frost wisp', flies: true },
-  imp: { hp: 8, r: 5, speed: 38, dmg: 1, essence: 16, skill: 'fireball', name: 'Fire imp', flies: true },
-  beetle: { hp: 18, r: 7, speed: 22, dmg: 2, essence: 20, skill: 'shell', name: 'Magma beetle', armor: 0.5 },
-  drake: { hp: 420, r: 18, speed: 30, dmg: 3, essence: 0, skill: 'inferno', name: 'Ember drake', boss: true, tip: 'Stay out of its breath. It lands tired after a dive', flies: true },
-  yeti: { hp: 340, r: 18, speed: 26, dmg: 3, essence: 0, skill: 'blizzard', name: 'Yeti', boss: true, tip: 'Dodge its charge into a wall, then hit it while it is dizzy' }
+  wolf: { hp: 16, r: 6, speed: 46, dmg: 2, essence: 18, skill: 'pounce', name: 'Snow wolf' },
+  wisp: { hp: 9, r: 5, speed: 34, dmg: 1, essence: 14, skill: 'frost', name: 'Frost wisp', flies: true },
+  imp: { hp: 12, r: 5, speed: 38, dmg: 1, essence: 16, skill: 'fireball', name: 'Fire imp', flies: true },
+  beetle: { hp: 26, r: 7, speed: 22, dmg: 2, essence: 20, skill: 'shell', name: 'Magma beetle', armor: 0.5 },
+  drake: { hp: 1100, r: 18, speed: 30, dmg: 3, essence: 0, skill: 'inferno', name: 'Ember drake', boss: true, tip: 'Stay out of its breath. It lands tired after a dive', flies: true },
+  yeti: { hp: 900, r: 18, speed: 26, dmg: 3, essence: 0, skill: 'blizzard', name: 'Yeti', boss: true, tip: 'Dodge its charge into a wall, then hit it while it is dizzy' }
 };
 
 export const SPAWNS = {
