@@ -9,7 +9,7 @@ import { Hud } from './hud.js';
 import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch } from './input.js';
 import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
-import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE } from './skills.js';
+import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
 import { SkillBook } from './book.js';
 
@@ -50,14 +50,16 @@ function restore(p) {
   p.eaten = s.eaten && typeof s.eaten === 'object' ? s.eaten : {}; p.branch = typeof s.branch === 'string' ? s.branch : null;
   if (Array.isArray(s.bar)) p.bar = s.bar.filter(k => p.skills.includes(k)).slice(0, 6);
   if (!p.bar || !p.bar.length) p.bar = null;
-  p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(6, s.bonusHp | 0); p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp;
+  p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(14, s.bonusHp | 0);
+  p.cores = Array.isArray(s.cores) ? s.cores.filter(c => CORES[c]) : []; p.coreOn = Array.isArray(s.coreOn) ? s.coreOn.filter(c => p.cores.includes(c)).slice(0, 2) : [];
+  p.maxHp = game.hpMax(p); p.hp = p.maxHp;
   hud.toast(zone > 1 ? 'Welcome back! You pick up where you left off.' : 'Welcome back! Your slime kept its skills.');
   return zone;
 }
 let wiped = false;
 function save() {
   const p = game.localPlayers[0]; if (!p || wiped) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
 // ---------- starting ----------

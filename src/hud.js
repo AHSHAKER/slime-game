@@ -34,7 +34,7 @@ export class Hud {
     const G = this.game;
     this.game.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
-      P.nm.innerHTML = `${esc(pl.name)} <small>· ${stageName(pl)}</small>`;
+      P.nm.innerHTML = `${esc(pl.name)} <small>· ${stageName(pl)}</small>${(pl.coreOn || []).map(c => `<img class="core" alt="" title="${c} core" src="${this.icons['core_' + c]}">`).join('')}`;
       const hearts = [];
       for (let k = 0; k < pl.maxHp; k += 2) hearts.push(pl.hp >= k + 2 ? 'heart' : pl.hp === k + 1 ? 'half' : 'empty');
       const hs = hearts.join();

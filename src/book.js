@@ -1,7 +1,7 @@
 // The skill book: your slime's page (form, branch, hearts, power) and every stolen skill.
 // Pick up to six skills for the action bar; the rest wait here until you want them.
 
-import { SKILLS, SKILL_ORDER, BRANCHES, STAGE_HP, BAR_SIZE, stageName, ENEMIES } from './skills.js';
+import { SKILLS, SKILL_ORDER, BRANCHES, STAGE_HP, BAR_SIZE, stageName, ENEMIES, CORES, CORE_ORDER, CORE_SLOTS } from './skills.js';
 import { drawSlime, PALETTES, EVOLVED } from './creatureart.js';
 
 const $ = s => document.querySelector(s);
@@ -30,6 +30,8 @@ export class SkillBook {
       else { this.pick = bar[i] || this.pick; this.slot = i; }
     }
     if (act === 'skill') { this.pick = k; }
+    if (act === 'core') { this.pick = 'core:' + k; }
+    if (act === 'wear') { const c = this.pick.slice(5), on = (p.coreOn || []).includes(c); if (!G.wearCore(p, c, !on)) this.note = `You can wear ${CORE_SLOTS} cores. Take one off first.`; }
     if (act === 'equip') {
       if (bar.includes(this.pick)) { if (bar.length > 1) G.unequip(p, this.pick); else this.note = 'Keep at least one skill on your bar.'; }
       else if (!G.equip(p, this.pick, this.slot >= 0 ? this.slot : undefined)) this.note = 'Your bar is full. Tap a bar slot to swap this skill in.';
@@ -52,7 +54,11 @@ export class SkillBook {
       ['Creatures eaten', eaten],
       ['Skills stolen', `${p.skills.length} / ${SKILL_ORDER.length}`]
     ].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
-    $('#bookPerk').innerHTML = br ? `<b>${esc(br.name)}</b>: ${esc(br.perk)}` : p.stage === 1 ? 'Evolve to unlock a branch. You become what you eat most.' : 'No branch: eat more of one creature.';
+    const passives = [];
+    if (br) passives.push(`<li><b>${esc(br.name)}</b>${esc(br.perk)}</li>`);
+    if (p.stage === 3) passives.push('<li><b>Crystal body</b>All skills 70% stronger than a newborn slime</li>');
+    for (const c of p.coreOn || []) passives.push(`<li><img alt="" src="${this.icons['core_' + c]}"><b>${CORES[c].name}</b>${CORES[c].desc}</li>`);
+    $('#bookPerk').innerHTML = `<h3>Passives</h3>${passives.length ? `<ul>${passives.join('')}</ul>` : `<p>${p.stage === 1 ? 'Evolve to unlock a branch: you become what you eat most.' : 'Beat a boss to get its core.'}</p>`}`;
     // action bar
     let html = '';
     for (let i = 0; i < BAR_SIZE; i++) {
@@ -65,6 +71,17 @@ export class SkillBook {
       if (!p.skills.includes(k)) return `<div class="slot locked" title="Not stolen yet"><img alt="" src="${I.lock}"></div>`;
       return `<button class="slot${k === this.pick ? ' sel' : ''}${bar.includes(k) ? ' on' : ''}" data-act="skill" data-k="${k}" aria-label="${SKILLS[k].name}"><img alt="" src="${I[k]}">${p.lv[k] > 1 ? `<em>${p.lv[k]}</em>` : ''}</button>`;
     }).join('');
+    // boss cores
+    const owned = p.cores || [], on = p.coreOn || [];
+    $('#bookCores').innerHTML = CORE_ORDER.map(c => owned.includes(c)
+      ? `<button class="slot${this.pick === 'core:' + c ? ' sel' : ''}${on.includes(c) ? ' on' : ''}" data-act="core" data-k="${c}" aria-label="${CORES[c].name}"><img alt="" src="${I['core_' + c]}"></button>`
+      : `<div class="slot locked" title="Beat the ${ENEMIES[CORES[c].boss].name} to get it"><img alt="" src="${I.lock}"></div>`).join('') + `<span class="cnote">${on.length} of ${CORE_SLOTS} worn</span>`;
+    if (String(this.pick).startsWith('core:')) {
+      const c = this.pick.slice(5), C = CORES[c], worn = on.includes(c);
+      $('#bookInfo').innerHTML = `<div class="ttl"><img alt="" src="${I['core_' + c]}"><div><b>${C.name}</b><small>From the ${ENEMIES[C.boss].name} · ${worn ? 'worn' : 'not worn'}</small></div></div>
+        <p>${C.desc}.</p><button class="btn small" data-act="wear">${worn ? 'Take it off' : 'Wear it'}</button><p class="note">${this.note || ''}</p>`;
+      return;
+    }
     // the picked skill
     const k = this.pick, S = SKILLS[k];
     if (S) {

@@ -3,7 +3,7 @@
 
 import { T, rng, clamp, dist, C } from './core.js';
 import { TILE, blocksWalk, ZONE_NAMES, generateWorld } from './worldgen.js';
-import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName, isBoss, BOSS_OF_ZONE, LAST_ZONE, BAR_SIZE } from './skills.js';
+import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, BRANCHES, stageName, isBoss, BOSS_OF_ZONE, LAST_ZONE, BAR_SIZE, CORES, CORE_OF, CORE_SLOTS } from './skills.js';
 import { ENEMY_ART, PALETTES } from './creatureart.js';
 import { sfx } from './audio.js';
 
@@ -91,7 +91,7 @@ export class Game {
     const s = this.shrine, p0 = this.players[0];
     const p = {
       id: i, slot: i, local: true, name: NAMES[i], x: p0 ? p0.x + 14 : s.x + (i ? 14 : -14), y: p0 ? p0.y : s.y + 18, r: 6,
-      vx: 0, vy: 0, face: { x: 0, y: 1 }, stage: 1, essence: 0, hp: STAGE_HP[1], maxHp: STAGE_HP[1], bonusHp: 0,
+      vx: 0, vy: 0, face: { x: 0, y: 1 }, stage: 1, essence: 0, hp: STAGE_HP[1], maxHp: STAGE_HP[1], bonusHp: 0, cores: [], coreOn: [],
       skills: ['bounce'], lv: { bounce: 1 }, eaten: {}, branch: null, slow: 0, sel: 0, cd: {}, inv: 0, hop: 0, lift: 0, sq: 0,
       leap: null, dash: null, eating: null, evolving: 0, down: false, downT: 0, revive: 0, flash: 0,
       healT: 0, moving: false, parts: {}, wet: false
@@ -130,10 +130,20 @@ export class Game {
     p.sel = Math.min(p.sel, bar.length - 1); this.events.push({ type: 'hud' }); return true;
   }
   unequip(p, k) { const bar = this.barOf(p); if (bar.length <= 1) return; p.bar = bar.filter(x => x !== k); p.sel = Math.min(p.sel, p.bar.length - 1); this.events.push({ type: 'hud' }); }
+  // Boss cores: worn ones give lasting bonuses.
+  wears(p, c) { return !!(p.coreOn && p.coreOn.includes(c)); }
+  hpMax(p) { return STAGE_HP[p.stage] + (p.bonusHp || 0) + (this.wears(p, 'stone') ? 2 : 0); }
+  wearCore(p, c, on) {
+    p.cores = p.cores || []; p.coreOn = p.coreOn || [];
+    if (on) { if (!p.cores.includes(c) || p.coreOn.includes(c) || p.coreOn.length >= CORE_SLOTS) return false; p.coreOn.push(c); }
+    else p.coreOn = p.coreOn.filter(x => x !== c);
+    const before = p.maxHp; p.maxHp = this.hpMax(p); if (p.maxHp > before) p.hp += p.maxHp - before; p.hp = Math.min(p.hp, p.maxHp);
+    this.events.push({ type: 'hud' }); return true;
+  }
   flies(p) { return p.skills.includes('wings') && !p.down; }
   mul(p, skill) {
     const branch = p.branch && BRANCHES[p.branch] && BRANCHES[p.branch].skill === skill ? 1.4 : 1;
-    return (1 + 0.35 * (p.stage - 1)) * (1 + 0.25 * ((p.lv[skill] || 1) - 1)) * branch;
+    return (1 + 0.35 * (p.stage - 1)) * (1 + 0.25 * ((p.lv[skill] || 1) - 1)) * branch * (this.wears(p, 'ember') ? 1.25 : 1);
   }
   is(p, branch) { return p.branch === branch && p.stage >= 2; }
 
@@ -288,6 +298,7 @@ export class Game {
       p.lavaT = (p.lavaT || 0) + dt;
       if (p.lavaT > 0.7) { p.lavaT = 0; this.hurtPlayer(p, 1, p.x, p.y + 4); }
     } else p.lavaT = 0;
+    if (this.wears(p, 'bog') && p.hp < p.maxHp) { p.regenT = (p.regenT || 0) + dt; if (p.regenT >= 8) { p.regenT = 0; p.hp = Math.min(p.maxHp, p.hp + 1); this.burst(p.x, p.y - 8, 4, ['#63c74d', '#d8ffb0'], 0.7); this.events.push({ type: 'hud' }); } }
     if (p.guard > 0) { // Shell Guard spikes hurt what touches you
       p.guard -= dt; p.guardT = (p.guardT || 0) - dt;
       if (p.guardT <= 0) { p.guardT = 0.4; for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r + 8) this.damage(e, 1.5 * this.mul(p, 'shell'), (e.x - p.x) * 4, (e.y - p.y) * 4, p); }
@@ -363,7 +374,7 @@ export class Game {
 
   useSkill(p, k) {
     if (!k || p.cd[k] > 0) return;
-    p.cd[k] = SKILLS[k].cd;
+    p.cd[k] = SKILLS[k].cd * (this.wears(p, 'frost') ? 0.8 : 1);
     const m = this.mul(p, k), f = p.face;
     this.kick.x += f.x * 3; this.kick.y += f.y * 3;
     if (k === 'bounce') { p.leap = { t: 0, dur: 0.36, dx: f.x, dy: f.y }; sfx.hop(); }
@@ -495,7 +506,7 @@ export class Game {
     o = o || this.world.objects.find(x => x.kind === 'chest');
     if (!o || o.opened) return;
     o.opened = true; sfx.chest();
-    for (const q of this.localPlayers) { q.bonusHp += 2; q.maxHp = STAGE_HP[q.stage] + q.bonusHp; q.hp = q.maxHp; }
+    for (const q of this.localPlayers) { q.bonusHp += 2; q.maxHp = this.hpMax(q); q.hp = q.maxHp; }
     this.text(o.x, o.y - 14, 'Heart crystal! +1 heart for everyone', C.pk, 2.4, true);
     this.burst(o.x, o.y - 8, 24, [C.pk, C.wh, C.gold], 2);
     this.events.push({ type: 'hud' });
@@ -573,7 +584,7 @@ export class Game {
       if (counts.length) { counts.sort((a, b) => b[1] - a[1] || (a[0] === p.lastEaten ? -1 : b[0] === p.lastEaten ? 1 : 0)); p.branch = counts[0][0]; }
       if (['boar', 'lizard', 'beetle', 'treant'].includes(p.branch)) p.bonusHp += 2;
     }
-    p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp; p.flash = 0.4;
+    p.maxHp = this.hpMax(p); p.hp = p.maxHp; p.flash = 0.4;
     if (p.stage === 3) p.essence = EVOLVE_AT;
     this.burst(p.x, p.y - 10, 40, [C.wh, C.yel, C.w2, C.lil], 2.4);
     this.flash = 0.6; this.hitstop = 0.12;
@@ -584,11 +595,13 @@ export class Game {
     if (this.won) return;
     this.won = true;
     if (this.mode === 'host') this.net.send('win');
-    const prize = ENEMIES[BOSS_OF_ZONE[this.zone]].skill;
+    const prize = ENEMIES[BOSS_OF_ZONE[this.zone]].skill, core = CORE_OF[BOSS_OF_ZONE[this.zone]];
     for (const q of this.localPlayers) {
+      q.cores = q.cores || []; q.coreOn = q.coreOn || [];
+      if (core && !q.cores.includes(core)) { q.cores.push(core); this.wearCore(q, core, true); this.text(q.x, q.y - 34, 'Got the ' + CORES[core].name + '!', '#b59cf5', 2.6, true); }
       if (!q.skills.includes(prize)) { q.skills.push(prize); q.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b)); q.lv[prize] = 1; this.equip(q, prize); }
       if (q.stage < 3) this.startEvolve(q, 3);
-      else { q.bonusHp += 2; q.maxHp = STAGE_HP[q.stage] + q.bonusHp; q.hp = q.maxHp; }
+      else { q.bonusHp += 2; q.maxHp = this.hpMax(q); q.hp = q.maxHp; }
     }
     if (this.zone < LAST_ZONE) { // a portal opens where the boss stood
       const a = this.world.pois.arena;

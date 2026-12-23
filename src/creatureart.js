@@ -325,6 +325,8 @@ export function skillIcons() {
     phase: url(sprite(['..ww...', '.wkwk..', 'wwwww.w', 'wwwww.w', 'w.w.w.w'], { w: '#c0f0e0', k: C.ink })),
     roots: url(sprite(['.g...g.', '.gg.gg.', '..bgb..', 'b.bbb.b', 'bbbbbbb'], { g: '#63c74d', b: '#733e39' })),
     hex: url(sprite(['...p...', '..ppp..', '.ppgpp.', 'pyyyyyp', '..ggg..'], { p: '#7b4fd0', y: '#fee761', g: '#63c74d' })),
+    ...Object.fromEntries([['stone', '#8b9bb4', '#c0cbdc'], ['frost', '#0099db', '#bfe6ff'], ['ember', '#e4572e', '#fee761'], ['bog', '#3e8948', '#d8ffb0']].map(([n, a, b]) =>
+      ['core_' + n, url(sprite(['...kk...', '..kaak..', '.kabbak.', 'kaabbaak', 'kaaaaaak', '.kaaaak.', '..kaak..', '...kk...'], { k: C.ink, a, b }))])),
     book: url(sprite(['.kkkkkk.', 'krrrrrrk', 'krryyrrk', 'krryyrrk', 'krrrrrrk', 'kwwwwwwk', '.kkkkkk.'], { k: C.ink, r: '#9e2835', y: C.gold, w: '#ead4aa' })),
     blizzard: url(sprite(['..cccc..', '.cwwwwc.', 'cwwwwwwc', '.cccccc.', 'w.w..w.w', '.w..w..w'], { c: '#8ec5ec', w: C.wh })),
     crystal: url(sprite(['..c..', '.clc.', '.clc.', 'cclcc', 'clccc', '.ccc.'], { c: C.vio, l: C.lil })),

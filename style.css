@@ -155,3 +155,9 @@ body.touch .mapbox { transform: scale(.7); transform-origin: top right; }
 @container (max-width: 760px) { .bk-cols { grid-template-columns: 10.5em 1fr; gap: .8em; } .bk-char { padding: .5em; } .bk-char canvas { width: 4.5em; height: 4.5em; } .bk-char dl { font-size: .78em; } .bk-info { min-height: 0; padding: .5em .7em; } .card.book { padding: .7em 1em; } .bk-head .small { display: none; } }
 #tBook { width: 40px; height: 40px; font-size: 10px; }
 .bk-info .btn { color: var(--ink); text-shadow: none; }
+#bookPerk h3 { font-size: .95em; margin: .2em 0 .3em; color: var(--mute); font-weight: 400; }
+#bookPerk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35em; }
+#bookPerk li { font-size: .92em; line-height: 1.3; } #bookPerk li b { display: block; color: var(--text); }
+#bookPerk li img { width: 1em; height: 1em; image-rendering: pixelated; float: left; margin: .15em .3em 0 0; }
+.bk-grid .cnote { align-self: center; font-size: .6em; color: var(--mute); margin-left: .4em; }
+.nm img.core { width: .95em; height: .95em; image-rendering: pixelated; vertical-align: -.1em; margin-left: .25em; }

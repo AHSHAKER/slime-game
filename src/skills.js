@@ -100,6 +100,16 @@ export function stageName(p) {
 }
 // How many skills fit on the action bar; the rest wait in the skill book.
 export const BAR_SIZE = 6;
+// Each boss leaves its core behind. Up to two can be worn; each gives a lasting bonus.
+export const CORES = {
+  stone: { name: 'Stone core', boss: 'golem', desc: 'One extra heart' },
+  frost: { name: 'Frost core', boss: 'yeti', desc: 'Skills recharge 20% faster' },
+  ember: { name: 'Ember core', boss: 'drake', desc: 'Skills hit 25% harder' },
+  bog: { name: 'Bog core', boss: 'witch', desc: 'Heal half a heart every 8 seconds' }
+};
+export const CORE_ORDER = ['stone', 'frost', 'ember', 'bog'];
+export const CORE_OF = Object.fromEntries(Object.entries(CORES).map(([k, c]) => [c.boss, k]));
+export const CORE_SLOTS = 2;
 export const STAGE_HP = { 1: 8, 2: 12, 3: 16 }; // in half hearts
 export const EVOLVE_AT = 240; // essence needed for stage 2 (about 2 to 3 minutes of eating)
 export const DAZE_AT = 0.35; // enemies can be eaten at or below this share of their health
