@@ -24,7 +24,7 @@ then visit http://localhost:8000. Add `?seed=42` to the address for a different 
 | Eat or use | E | Right Shift |
 | Swap skill | Q or 1-8 | / |
 
-Gamepads work for both players. P pauses, M mutes. Phones get an on-screen stick.
+Gamepads work for both players. P pauses, M mutes, N turns music on or off. Phones get an on-screen stick.
 
 ### Online co-op (2 to 5 players)
 
@@ -69,7 +69,8 @@ Plain ES modules, no build step. All art and sound are made in code.
 ```
 node test/worldgen.test.mjs   # placement rules on 5 maps, every place reachable
 node test/sim.test.mjs        # 3 minutes of random play, then a full boss fight
-node test/net.test.mjs        # 3 players in a fake room: hits, eating, damage, chest, host leaving
+node test/net.test.mjs        # 3 players in a fake room: hits, eating, damage, chest, host leaving, zone change
+node test/balance.mjs         # a bot plays solo and reports how long evolving takes (for tuning)
 ```
 
 See `docs/PLAN.md` for what comes next.

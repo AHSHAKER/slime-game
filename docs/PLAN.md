@@ -18,6 +18,11 @@
 ## Done in build 4
 - Zone 2, Frostfen: winter palette swap of the art, frozen lake (slippery ice), snow wolf (Pounce), frost wisp (Frost Breath), the yeti boss (charge, icicles, frost breath, wisps), Blizzard. Portal from zone 1, followed by everyone in an online room.
 
+## Done in build 5
+- Chiptune music made in code: meadow, Frostfen and boss tracks (N toggles music).
+- Game feel: hit pauses, screen flash on slams and evolving, camera nudge on attacks, slime trails, "Gulp!".
+- Balance: evolving needs 240 essence (about 2 to 4 minutes), so the branch reflects how you played. `test/balance.mjs` runs a bot to measure it.
+
 ## Next
 4. **Saving:** keep stage, skills and levels between visits.
 5. **Music:** a short looping chiptune per zone.

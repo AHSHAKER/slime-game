@@ -68,5 +68,5 @@ export function stageName(p) {
   return STAGE_NAMES[p.stage];
 }
 export const STAGE_HP = { 1: 8, 2: 12, 3: 16 }; // in half hearts
-export const EVOLVE_AT = 100; // essence needed for stage 2
+export const EVOLVE_AT = 240; // essence needed for stage 2 (about 2 to 3 minutes of eating)
 export const DAZE_AT = 0.35; // enemies can be eaten at or below this share of their health
