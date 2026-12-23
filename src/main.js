@@ -8,7 +8,7 @@ import { Renderer } from './render.js';
 import { Hud } from './hud.js';
 import { letGo, touch, readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
 import { unlockAudio, toggleMute, isMuted, playMusic, setMusicOn, musicOn } from './audio.js';
-import { Net, openTransport, makeCode } from './net.js';
+import { Net, openTransport, makeCode, onRtcNote } from './net.js';
 import { BOSS_OF_ZONE, BAR_SIZE, STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
 import { SkillBook } from './book.js';
@@ -218,16 +218,19 @@ addEventListener('keydown', e => { if (e.code === 'Tab' && state !== 'title') e.
 // Online play: say plainly whether it works for this viewer, and why not when it doesn't.
 const ONLINE_WHY = {
   room: 'Play with up to 4 friends. Your own slime comes with you and is saved.',
+  rtc: 'Play with up to 4 friends, no account needed. Your own slime comes with you and is saved.',
   denied: 'Online play is not available for you on this page. It works for people signed in to Claude who the page\'s owner added in Share. If you are signed out or opened a public link, sign in and ask the owner to add you. Solo play works.',
   tabs: 'This copy of the game is not running on claude.ai, so rooms only link tabs of this browser (for testing).',
   none: 'Online play is not available in this browser.'
 };
 $('#netNote').textContent = 'Checking online play...';
 const slowNet = setTimeout(() => { if (!transport) $('#netNote').textContent = 'Still checking online play...'; }, 6000);
+onRtcNote(text => hud.toast(text));
 openTransport(20000).then(t => {
   clearTimeout(slowNet); transport = t || { kind: 'none' };
   const kind = transport.kind, ok = !!transport.join;
-  $('#netNote').textContent = kind === 'room' ? 'Online play is on: press Play together.' : kind === 'denied' ? 'Online play is not available for you here. Play together says why.' : kind === 'tabs' ? 'Online rooms only link tabs of this browser here.' : '';
+  if (kind === 'rtc') { $('#tgStep2').textContent = 'Friends open this same game page. No account is needed.'; for (const el of document.querySelectorAll('.claude-row')) el.hidden = true; }
+  $('#netNote').textContent = kind === 'room' || kind === 'rtc' ? 'Online play is on: press Play together.' : kind === 'denied' ? 'Online play is not available for you here. Play together says why.' : kind === 'tabs' ? 'Online rooms only link tabs of this browser here.' : '';
   $('#tgWhy').textContent = ONLINE_WHY[kind] || ONLINE_WHY.none;
   $('#hostBtn').disabled = !ok; $('#joinBtn').disabled = !ok; $('#codeIn').disabled = !ok;
   $('#tgChoices').classList.toggle('off', !ok);

@@ -85,7 +85,7 @@
       <div class="tg-box"><h2>Host a room</h2><p class="small">You get a 4-letter code to send your friends.</p><button class="btn" id="hostBtn" disabled>Host a room</button></div>
       <div class="tg-box"><h2>Join with a code</h2><p class="small">Type the code your friend sent you.</p><div class="row"><input id="codeIn" class="field code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button id="joinBtn" class="btn" disabled>Join</button></div></div>
     </div>
-    <ol class="tg-steps"><li>One player hosts and sends the code.</li><li>Friends open this same game page on claude.ai, signed in to Claude. The owner may need to add them in Share.</li><li>They press Play together, type the code and press Join. Up to 5 slimes per room.</li></ol>
+    <ol class="tg-steps"><li>One player hosts and sends the code.</li><li id="tgStep2">Friends open this same game page on claude.ai, signed in to Claude. The owner may need to add them in Share.</li><li>They press Play together, type the code and press Join. Up to 5 slimes per room.</li></ol>
     <p class="netnote" id="tgNote"></p>
     <div class="claude-row"><claude-people></claude-people><claude-share></claude-share><claude-comment></claude-comment></div>
     <button class="btn alt small" data-close>Back</button></div></div>

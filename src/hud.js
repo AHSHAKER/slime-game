@@ -136,9 +136,10 @@ export class Hud {
       const name = p.name.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
       return `<div class="dot"><em style="background:${SLOT_COLORS[p.slot] || '#fff'}"></em><span>${name}${p.remote ? '' : ' (you)'}${net.isHost && !p.remote ? ' · host' : ''}</span><s style="--hp:${p.down ? 0 : pct}%"></s></div>`;
     }).join('');
-    const alone = G.players.length < 2, local = net.tr && net.tr.kind === 'tabs';
+    const alone = G.players.length < 2, kind = net.tr && net.tr.kind, local = kind === 'tabs';
+    const lk = kind === 'rtc' && net.room && net.room.links ? net.room.links() : null;
     const status = net.status === 'full' ? 'Room is full (5 slimes)' : alone ? 'Waiting for friends...' : `${G.players.length} of 5 slimes`;
-    const how = local ? '<small class="warn">Only tabs of this browser can join here</small>' : '<small class="ok">Online room on claude.ai</small>';
+    const how = local ? '<small class="warn">Only tabs of this browser can join here</small>' : kind === 'rtc' ? (lk && lk.relay ? `<small class="warn">${lk.relay} on a slower link</small>` : '<small class="ok">Online room, direct links</small>') : '<small class="ok">Online room on claude.ai</small>';
     const html = `<div class="code"><span>Room</span><b>${net.code}</b><button class="copy" data-copy="${net.code}">Copy</button></div><small>${status}</small>${how}${rows}`;
     if (html !== this.partyHtml) { this.partyHtml = html; el.innerHTML = html; }
   }

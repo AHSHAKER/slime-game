@@ -4,12 +4,15 @@
 // in its presence. If the host leaves, the next page takes over from the
 // last snapshot, so the game keeps going.
 //
-// Transport: the claude.ai `room` capability when the page runs there, or a
-// BroadcastChannel between tabs of one browser (for local testing).
+// Transport: the claude.ai `room` capability when the page runs there; on its
+// own page, direct player-to-player links (rtc.js) when online-config.js names a
+// signalling service; otherwise a BroadcastChannel between tabs of one browser (for testing).
 
 import { ENEMIES, isBoss, BOSS_OF_ZONE, LAST_ZONE } from './skills.js';
 import { C } from './core.js';
 import { sfx } from './audio.js';
+import { realtimeSignal, joinMesh } from './rtc.js';
+import { ONLINE } from './online-config.js';
 
 const TYPES = ['mushroom', 'boar', 'bat', 'frog', 'pebble', 'golem', 'spider', 'lizard', 'wolf', 'wisp', 'yeti', 'imp', 'beetle', 'drake', 'ghost', 'treant', 'witch'];
 const BRANCH_IDS = [null, 'mushroom', 'boar', 'bat', 'frog', 'spider', 'lizard', 'wolf', 'wisp', 'imp', 'beetle', 'ghost', 'treant'];
@@ -18,6 +21,8 @@ export const MAX_PLAYERS = 5;
 const SEND_EVERY = 1 / 20, LOG_KEEP = 28, PRESENCE_MAX = 3900;
 
 // ---------- transports ----------
+let rtcNote = null; // set by the game to show a short note about slow links
+export function onRtcNote(f) { rtcNote = f; }
 export async function openTransport(timeoutMs = 12000) {
   // On claude.ai the page has window.claude; there, no room means this viewer may not use online play
   // (signed out, or opened only through the public link). Tabs of one browser are only for testing elsewhere.
@@ -29,6 +34,13 @@ export async function openTransport(timeoutMs = 12000) {
       return { kind: 'denied' };
     }
   } catch { if (onClaude) return { kind: 'denied' }; }
+  // its own page: players connect directly, a Supabase Realtime channel only introduces them.
+  // ?signal=ws://localhost:... is accepted for local tests only.
+  let url = ONLINE.signalUrl;
+  try { const q = new URLSearchParams(location.search).get('signal'); if (q && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(q)) url = q; } catch { /* no params */ }
+  if (url && 'RTCPeerConnection' in window && 'WebSocket' in window) {
+    return { kind: 'rtc', join: name => joinMesh(realtimeSignal(url, name), { iceServers: ONLINE.iceServers, onNote: text => rtcNote && rtcNote(text) }) };
+  }
   if ('BroadcastChannel' in window) return { kind: 'tabs', join: name => joinTabs(name) };
   return null;
 }
