@@ -47,6 +47,18 @@ export class SkillBook {
     }
     this.render();
   }
+  // what a maxed skill can fuse into, and what that still needs
+  fuseHint(p, k) {
+    const out = [];
+    for (const [f, parts] of Object.entries(FUSIONS)) {
+      if (!parts.includes(k) || p.skills.includes(f)) continue;
+      const o = parts.find(x => x !== k), S = SKILLS[f];
+      if (!p.skills.includes(o)) out.push(`It fuses with a skill you have not stolen yet.`);
+      else if ((p.lv[o] || 1) < MAX_LV) out.push(`Raise ${SKILLS[o].name} to level ${MAX_LV} (now ${p.lv[o] || 1}) to fuse them into ${S.name}.`);
+      else out.push(`Ready to fuse into ${S.name}: pick it in the Fusions row.`);
+    }
+    return out.length ? `<p class="combo">${out.join(' ')}</p>` : '';
+  }
   portrait(t) { // the creature's own sprite as a picture, made once
     if (!this.portraits[t] && ENEMY_ART[t]) this.portraits[t] = ENEMY_ART[t].r[0].toDataURL();
     return this.portraits[t] || '';
@@ -135,7 +147,7 @@ export class SkillBook {
     if (S) {
       const lv = p.lv[k] || 1, on = bar.includes(k);
       $('#bookInfo').innerHTML = `<div class="ttl"><img alt="" src="${I[k]}"><div><b>${S.name}</b><small><span class="role">${S.role || 'Skill'}</span> ${FUSIONS[k] ? '' : `Level ${lv} of 5 · `}${S.cd} s cooldown${SOURCE[k] ? ' · from the ' + SOURCE[k] : ''}</small></div></div>
-        <p>${S.desc}.</p>${HIT[k] ? `<p class="dmg">Damage <b>${Math.round(HIT[k][0] * G.mul(p, k) * 10) / 10}</b> ${HIT[k][1]}</p>` : ''}${HOLDS.has(k) ? '<p class="combo">Combo: enemies it holds or dizzies take 50% more damage from your next hits.</p>' : ''}${k === 'spore' ? '<p class="combo">Combo: poisoned enemies take 25% more damage from everything.</p>' : ''}${STRONG[k] ? `<p class="combo">Strong against: ${STRONG[k].join(', ')}.</p>` : ''}${FUSIONS[k] ? `<p class="combo">Fused from ${FUSIONS[k].map(x => SKILLS[x].name).join(' and ')}.</p>` : `<div class="pips">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= lv ? 'on' : ''}"></i>`).join('')}<span>Eat more to level up</span></div>`}
+        <p>${S.desc}.</p>${HIT[k] ? `<p class="dmg">Damage <b>${Math.round(HIT[k][0] * G.mul(p, k) * 10) / 10}</b> ${HIT[k][1]}</p>` : ''}${HOLDS.has(k) ? '<p class="combo">Combo: enemies it holds or dizzies take 50% more damage from your next hits.</p>' : ''}${k === 'spore' ? '<p class="combo">Combo: poisoned enemies take 25% more damage from everything.</p>' : ''}${STRONG[k] ? `<p class="combo">Strong against: ${STRONG[k].join(', ')}.</p>` : ''}${FUSIONS[k] ? `<p class="combo">Fused from ${FUSIONS[k].map(x => SKILLS[x].name).join(' and ')}.</p>` : `<div class="pips">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= lv ? 'on' : ''}"></i>`).join('')}<span>${lv >= MAX_LV ? 'Max level' : 'Eat more to level up'}</span></div>${lv >= MAX_LV ? this.fuseHint(p, k) : ''}`}
         <button class="btn small" data-act="equip">${on ? 'Take off the bar' : this.slot >= 0 ? `Put in slot ${this.slot + 1}` : 'Put on the bar'}</button><p class="note">${this.note || ''}</p>`;
     }
   }

@@ -8,7 +8,7 @@
 <meta name="description" content="A co-op pixel art browser game: play a slime, eat enemies to steal their skills, evolve, and beat the stone golem.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@700&family=Jersey+10&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,14 +27,13 @@
     <div class="pnl boss" id="boss" hidden><b>Stone golem</b><s><i></i></s></div>
   </div>
   <div id="touchui">
-    <div id="stick"><i></i></div>
     <div class="tpad"><div id="tBar"></div><button id="tEat" aria-label="Eat">Eat</button></div>
     <button id="tBook" aria-label="Skill book"></button>
   </div>
 
   <div class="screen" id="title">
     <div class="card">
-      <h1>Slime <span>evolution</span></h1>
+      <div class="logo"><canvas id="titleSlime" width="40" height="34" aria-hidden="true"></canvas><h1>Slime <span>evolution</span></h1><canvas id="titleSlime2" width="40" height="34" aria-hidden="true"></canvas></div>
       <p class="lede">Hit enemies until they are dazed, then eat them to steal their skills. Evolve, open each gate and beat all four bosses.</p>
       <div class="menu">
         <div class="row"><label for="nick">Your name</label><input id="nick" class="field" maxlength="14" value="Mochi" autocomplete="off"></div>
@@ -46,7 +45,7 @@
         <div><h2>Keyboard and mouse</h2><p><kbd>W A S D</kbd> move</p><p><kbd>Q</kbd> <kbd>E</kbd> <kbd>R</kbd> cast skills 1, 2, 3 (hold to keep casting)</p><p><kbd>Space</kbd> or <kbd>left click</kbd> cast the last skill again</p><p><kbd>F</kbd> or <kbd>right click</kbd> eat or use</p><p><kbd>Mouse</kbd> aims while you move it</p><p><kbd>Tab</kbd> or <kbd>B</kbd> skill book</p></div>
         <div><h2>Gamepad</h2><p><kbd>Stick</kbd> move</p><p><kbd>X</kbd> <kbd>Y</kbd> <kbd>B</kbd> cast skills 1, 2, 3</p><p><kbd>A</kbd> eat or use</p><p>Press Start on a gamepad to add Player 2 in solo. Any other button gives the pad to Player 1.</p></div>
       </div>
-      <p class="small"><kbd>P</kbd> pause, <kbd>M</kbd> sound, <kbd>N</kbd> music. On a phone, use the on-screen stick.</p>
+      <p class="small keys"><kbd>P</kbd> pause, <kbd>M</kbd> sound, <kbd>N</kbd> music.</p>
     </div>
   </div>
   <div class="screen" id="howto" hidden>

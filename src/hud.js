@@ -48,7 +48,7 @@ export class Hud {
         let html = '';
         for (let k = 0; k < BAR_SIZE; k++) {
           const id = bar[k];
-          html += id ? `<div class="slot${k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k] || ''}</kbd><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></div>`
+          html += id ? `<div class="slot${k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k] || ''}</kbd><img alt="" src="${this.icons[id]}"><i class="pips">${'<b></b>'.repeat(Math.min(5, pl.lv[id] || 1))}</i><span class="cd"></span></div>`
             : `<div class="slot empty"><img alt="" src="${this.icons.lock}"></div>`;
         }
         if (i === 0) html += `<div class="page book" title="Skill book (Tab or B): pick which skills go on your bar"><kbd>Tab</kbd>${this.icons.book ? `<img alt="" src="${this.icons.book}">` : 'Book'}${pl.skills.length > bar.length ? `<b>${pl.skills.length - bar.length}</b>` : ''}</div>`;
@@ -67,9 +67,9 @@ export class Hud {
     if (this.questT <= 0) { this.questT = 0.4; const q = $('#quest'), txt = G.objective(G.localPlayers[0]); if (q.dataset.t !== txt) { q.dataset.t = txt; q.querySelector('span').textContent = txt; } q.hidden = false; }
     G.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
-      (i === 0 ? document : P.skills).querySelectorAll(i === 0 ? '#hud0 .slot[data-k]' : '.slot[data-k]').forEach(s => { const k = s.dataset.k, cd = pl.cd[k] || 0; s.querySelector('.cd').style.height = (cd / SKILLS[k].cd * 100) + '%'; });
+      (i === 0 ? document : P.skills).querySelectorAll(i === 0 ? '#hud0 .slot[data-k]' : '.slot[data-k]').forEach(s => { const k = s.dataset.k, f = Math.min(1, (pl.cd[k] || 0) / ((pl.cdMax || {})[k] || SKILLS[k].cd)); s.style.setProperty('--cd', f.toFixed(3)); s.classList.toggle('ready', f <= 0); });
       // phone buttons: a clock-hand sweep shows the time left, and the button lights up when ready
-      if (i === 0) document.querySelectorAll('#tBar [data-k]').forEach(s => { const k = s.dataset.k, f = Math.min(1, (pl.cd[k] || 0) / SKILLS[k].cd); s.style.setProperty('--cd', f.toFixed(3)); s.classList.toggle('ready', f <= 0); });
+      if (i === 0) document.querySelectorAll('#tBar [data-k]').forEach(s => { const k = s.dataset.k, f = Math.min(1, (pl.cd[k] || 0) / ((pl.cdMax || {})[k] || SKILLS[k].cd)); s.style.setProperty('--cd', f.toFixed(3)); s.classList.toggle('ready', f <= 0); });
       if (Math.floor(G.t * 12) === P.faceT) return; P.faceT = Math.floor(G.t * 12);
       P.face.clearRect(0, 0, 28, 28);
       drawSlime(P.face, pl.stage === 3 ? EVOLVED[pl.slot] : PALETTES[pl.slot], 14, 25, { t: G.t, sq: Math.sin(G.t * 3) * 0.06, glow: 0.3, stage: Math.min(pl.stage, 2), parts: pl.parts, puddle: pl.down });

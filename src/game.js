@@ -405,7 +405,7 @@ export class Game {
   }
   useSkill(p, k) {
     if (!k || p.cd[k] > 0) return;
-    p.cd[k] = SKILLS[k].cd * (this.wears(p, 'frost') ? 0.8 : 1);
+    p.cd[k] = SKILLS[k].cd * (this.wears(p, 'frost') ? 0.8 : 1); (p.cdMax = p.cdMax || {})[k] = p.cd[k]; // the full time, for the cooldown sweep
     const AIM = { water: 170, web: 140, frost: 100, fireball: 140, horn: 90, phase: 90, roots: 100, hex: 160, icelance: 200, burnnet: 140, rhino: 110, shadow: 100 };
     if (AIM[k] && !p.remote && !p.mouseAim) p.face = this.aim(p, AIM[k]); // the cursor wins over aim help
     const m = this.mul(p, k), f = p.face;
@@ -632,7 +632,7 @@ export class Game {
         p.skills.push(d.skill); p.skills.sort((a, b) => SKILL_ORDER.indexOf(a) - SKILL_ORDER.indexOf(b));
         p.lv[d.skill] = 1;
         if (this.equip(p, d.skill)) p.sel = this.barOf(p).indexOf(d.skill);
-        else this.events.push({ type: 'toast', text: `${SKILLS[d.skill].name} went into your skill book (Tab). Your bar is full.` });
+        else this.events.push({ type: 'toast', text: `${SKILLS[d.skill].name} went into your skill book. Your bar is full.` });
         this.text(p.x, p.y - 24, 'Skill stolen: ' + SKILLS[d.skill].name, C.gold, 2.6, true);
         this.events.push({ type: 'newSkill', p, skill: d.skill });
         sfx.steal();

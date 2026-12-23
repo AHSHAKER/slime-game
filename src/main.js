@@ -2,7 +2,7 @@
 
 import { generateWorld } from './worldgen.js';
 import { buildArt } from './worldart.js';
-import { buildEnemyArt } from './creatureart.js';
+import { buildEnemyArt, drawSlime, PALETTES, EVOLVED } from './creatureart.js';
 import { Game, VIEW_W, VIEW_H } from './game.js';
 import { Renderer } from './render.js';
 import { Hud } from './hud.js';
@@ -24,7 +24,7 @@ const hud = new Hud(game);
 setupTouch(document.body);
 setupMouse($('#stage'), VIEW_W, VIEW_H);
 
-let state = 'title', last = performance.now(), transport = null, saveT = 0, progressKey = 'slime-progress-solo';
+let swipeT = 0, state = 'title', last = performance.now(), transport = null, saveT = 0, progressKey = 'slime-progress-solo';
 
 // Fit the stage to the window, at a whole-number pixel scale when there is room.
 function fit() {
@@ -163,6 +163,11 @@ function loop(now) {
     if (!typing && (wasPressed('Enter') || wasPressed('Space') || wasPressed('NumpadEnter'))) startSolo();
     game.t += dt; game.updateFx(dt); game.updateCamera(dt);
     game.cam.x += Math.sin(game.t * 0.15) * 0.15;
+    // two slimes bounce on either side of the title: a newborn and what it can become
+    for (const [id, pal, stage, ph] of [['#titleSlime', PALETTES[0], 1, 0], ['#titleSlime2', EVOLVED[0], 3, 1.7]]) {
+      const cv = $(id); if (!cv) continue; const g = cv.getContext('2d'); g.clearRect(0, 0, 40, 34);
+      const hop = Math.max(0, Math.sin(game.t * 3 + ph)); drawSlime(g, pal, 20, 30 - hop * 5, { t: game.t, sq: (1 - hop) * 0.12 - 0.04, glow: stage === 3 ? 0.8 : 0.3, stage, lookX: id === '#titleSlime' ? 0.5 : -0.5 });
+    }
   } else if (state === 'story') {
     if (['Enter', 'Space', 'Escape', 'NumpadEnter'].some(wasPressed)) closeStory();
   } else if (state === 'book' && !game.net) { // solo: the world waits while you read your book
@@ -185,6 +190,8 @@ function loop(now) {
     playMusic(near ? 'boss' : ['meadow', 'frost', 'ember', 'frost'][game.zone - 1] || 'meadow');
     while (game.events.length) { const ev = game.events.shift(); if (ev.type === 'newZone') { ren.rebuild(); hud.banner(['Sunny meadow', 'Frostfen', 'Ember caves', 'Gloom marsh'][ev.zone - 1], ['', 'Beat 12 creatures to crack the ice gate', 'Beat 10 creatures to open the basalt gate. Lava burns!', 'Beat 10 creatures to clear the bramble gate. The bog slows you'][ev.zone - 1]); } hud.handle(ev); }
     hud.tick(dt);
+    // phones: once, tell new players how to move, since there is no stick on screen
+    if (document.body.classList.contains('touch') && !store.get('slime-swipe-hint') && (swipeT += dt) > 1.2) { store.set('slime-swipe-hint', 1); hud.toast('Swipe anywhere to move. Tap a skill to cast it.'); }
     saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }
   } else if (state === 'pause') {
     if (wasPressed('Escape') || wasPressed('KeyP')) { state = 'play'; $('#pause').hidden = true; }

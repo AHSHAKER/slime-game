@@ -102,7 +102,7 @@ export function p2JoinPressed() {
 }
 export function endFrame() { pressed.clear(); }
 
-// On-screen joystick and buttons for phones.
+// Touch controls for phones: swipe anywhere to move (an invisible floating stick) plus the buttons.
 // They show only on a phone or tablet, or after a real touch on the screen, and hide again
 // as soon as a mouse or keyboard is used (a Windows laptop with a touch screen gets both).
 export function setupTouch(root) {
@@ -112,17 +112,30 @@ export function setupTouch(root) {
   addEventListener('keydown', e => { if (!e.repeat) on(false); }, { capture: true });
   let mx = null, my = null;
   addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; if (mx !== null && Math.hypot(e.clientX - mx, e.clientY - my) > 6) on(false); mx = e.clientX; my = e.clientY; });
-  const stick = root.querySelector('#stick'), knob = stick.querySelector('i');
+  // Swipe to move: wherever a finger lands on the game (not on a button or a menu) becomes the centre;
+  // dragging away from it moves the slime that way, lifting the finger stops. Nothing is drawn.
+  // The centre trails the finger when it drags far, so turning around is quick, like Archero.
+  const stage = root.querySelector('#stage') || root, R = 34, DEAD = 6;
   let id = null, cx = 0, cy = 0;
-  stick.addEventListener('touchstart', e => { const t = e.changedTouches[0]; id = t.identifier; const r = stick.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; touch.active = true; e.preventDefault(); }, { passive: false });
+  const free = t => !(t.closest && t.closest('button, input, .screen, #book, #victory, #story, .tpad, #tBook'));
+  stage.addEventListener('touchstart', e => {
+    if (id !== null || !root.classList.contains('touch')) return;
+    const t = e.changedTouches[0]; if (!free(e.target)) return;
+    id = t.identifier; cx = t.clientX; cy = t.clientY; touch.active = true; touch.x = touch.y = 0; e.preventDefault();
+  }, { passive: false });
   addEventListener('touchmove', e => {
     for (const t of e.changedTouches) if (t.identifier === id) {
-      const r = stick.getBoundingClientRect().width / 2, dx = t.clientX - cx, dy = t.clientY - cy, l = Math.hypot(dx, dy), k = Math.min(1, l / r);
+      let dx = t.clientX - cx, dy = t.clientY - cy, l = Math.hypot(dx, dy);
+      if (l > R) { cx = t.clientX - dx / l * R; cy = t.clientY - dy / l * R; dx = t.clientX - cx; dy = t.clientY - cy; l = R; }
+      const k = l < DEAD ? 0 : Math.min(1, (l - DEAD) / (R - DEAD) * 1.2);
       touch.x = l ? dx / l * k : 0; touch.y = l ? dy / l * k : 0;
-      knob.style.transform = `translate(${touch.x * 40}%, ${touch.y * 40}%)`;
+      e.preventDefault();
     }
-  }, { passive: true });
-  addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === id) { id = null; touch.x = touch.y = 0; knob.style.transform = ''; } });
+  }, { passive: false });
+  const stop = () => { id = null; touch.x = touch.y = 0; };
+  addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === id) stop(); });
+  addEventListener('touchcancel', stop); addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   root.querySelector('#tEat').addEventListener('touchstart', e => { touch.active = true; touch.eat = true; e.preventDefault(); }, { passive: false });
   // a skill button casts its skill (with aim help); holding it keeps casting
   const bar = root.querySelector('#tBar'); let bid = null;
