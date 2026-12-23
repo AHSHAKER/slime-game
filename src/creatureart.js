@@ -6,12 +6,19 @@ import { C, px, sprite, silhouette, flipX, BAYER } from './core.js';
 // Colour sets for each player, at normal and evolved (crystal) form.
 export const PALETTES = [
   { c: '#0099db', l: '#2ce8f5', d: '#124e89', o: '#0b2f5c', core: '#073a6b', glow: '#2ce8f5', name: 'blue' },
-  { c: '#f6757a', l: '#ffc3c0', d: '#b5404a', o: '#5e1a26', core: '#7a2430', glow: '#f6757a', name: 'pink' }
+  { c: '#f6757a', l: '#ffc3c0', d: '#b5404a', o: '#5e1a26', core: '#7a2430', glow: '#f6757a', name: 'pink' },
+  { c: '#63c74d', l: '#c6f37a', d: '#2f7a3a', o: '#163d22', core: '#1c4d2a', glow: '#9cc94a', name: 'green' },
+  { c: '#f7c548', l: '#fff1a8', d: '#b97a1c', o: '#5a3510', core: '#7a4a12', glow: '#fee761', name: 'yellow' },
+  { c: '#b07ee8', l: '#e2c8ff', d: '#6a45a8', o: '#2e1a52', core: '#3e2470', glow: '#c9a6ff', name: 'lilac' }
 ];
 export const EVOLVED = [
   { c: '#7b4fd0', l: '#b59cf5', d: '#46308f', o: '#221647', core: '#2ce8f5', glow: '#2ce8f5' },
-  { c: '#f7a428', l: '#fee761', d: '#b5651d', o: '#5b2d0b', core: '#fff3b0', glow: '#fee761' }
+  { c: '#e8597a', l: '#ffb3c6', d: '#9e2f52', o: '#4a1226', core: '#fff3b0', glow: '#ffb3c6' },
+  { c: '#2fbf8a', l: '#a8ffd8', d: '#1a7a5a', o: '#0b3a2a', core: '#fff3b0', glow: '#a8ffd8' },
+  { c: '#f7a428', l: '#fee761', d: '#b5651d', o: '#5b2d0b', core: '#fff3b0', glow: '#fee761' },
+  { c: '#5a6fe8', l: '#b8c4ff', d: '#2f3c9e', o: '#141a4a', core: '#2ce8f5', glow: '#b8c4ff' }
 ];
+export const SLOT_COLORS = ['#9fe8ff', '#ffc3c0', '#c6f37a', '#fff1a8', '#e2c8ff'];
 
 const SIZE = { 1: [9, 8], 2: [11, 9.5], 3: [13, 11] };
 

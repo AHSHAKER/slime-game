@@ -3,7 +3,7 @@
 
 import { C, T, mk, px, BAYER, clamp } from './core.js';
 import { renderGround, drawWater, drawObject, FLAT } from './worldart.js';
-import { drawSlime, PALETTES, EVOLVED, ENEMY_ART } from './creatureart.js';
+import { drawSlime, PALETTES, EVOLVED, ENEMY_ART, SLOT_COLORS } from './creatureart.js';
 import { VIEW_W, VIEW_H } from './game.js';
 
 export class Renderer {
@@ -47,6 +47,7 @@ export class Renderer {
     for (const e of G.enemies) if (inView(e.x, e.y) && !e.eatenBy) list.push({ y: e.y, f: () => this.drawEnemy(e, camX, camY) });
     for (const p of G.players) list.push({ y: p.y, f: () => this.drawPlayer(p, camX, camY) });
     for (const s of G.shots) list.push({ y: s.y + 5, f: () => this.drawShot(s, camX, camY) });
+    for (const s of G.remoteShots) list.push({ y: s.y + 5, f: () => this.drawShot(s, camX, camY) });
     for (const b of this.butterflies) {
       const bx = b.hx + Math.sin(t * 0.6 + b.hx) * 40 + Math.sin(t * 2.1) * 6, by = b.hy + Math.cos(t * 0.45 + b.hy) * 26;
       if (inView(bx, by)) list.push({ y: by + 20, f: () => { const fl = Math.sin(t * 18 + b.hx) > 0; px(g, b.col, Math.round(bx - camX) - (fl ? 2 : 1), Math.round(by - camY), fl ? 2 : 1, 2); px(g, b.col, Math.round(bx - camX) + 1, Math.round(by - camY), fl ? 2 : 1, 2); px(g, C.ink, Math.round(bx - camX), Math.round(by - camY), 1, 2); } });
@@ -81,7 +82,7 @@ export class Renderer {
       g.globalAlpha = 1;
     }
     // shockwaves and screech rings
-    for (const r of G.rings) {
+    for (const r of [...G.rings, ...G.remoteRings]) {
       const k = r.r / r.max;
       g.globalAlpha = 1 - k * 0.8; g.strokeStyle = r.col; g.lineWidth = r.ground ? 3 : 1;
       g.beginPath(); g.ellipse(Math.round(r.x - camX), Math.round(r.y - camY), r.r, r.r * (r.ground ? 0.75 : 0.85), 0, 0, 7); g.stroke();
@@ -107,13 +108,13 @@ export class Renderer {
   drawPlayer(p, camX, camY) {
     const G = this.game, g = this.g, t = G.t;
     if (p.inv > 0 && !p.down && Math.floor(t * 12) % 2 === 0) { p.top = p.y - 18; return; }
-    const pal = p.stage === 3 ? EVOLVED[p.id] : PALETTES[p.id];
+    const pal = p.stage === 3 ? EVOLVED[p.slot] : PALETTES[p.slot];
     let inside = null;
-    if (p.eating) { const e = p.eating.e, art = ENEMY_ART[e.type]; inside = { img: art.r[0], s: Math.max(0.15, 1 - p.eating.t / p.eating.dur) * (e.type === 'golem' ? 0.5 : 0.9) }; }
-    const evolving = p.evolving > 0;
+    if (p.eating && p.eating.e) { const e = p.eating.e, art = ENEMY_ART[e.type]; inside = { img: art.r[0], s: Math.max(0.15, 1 - p.eating.t / p.eating.dur) * (e.type === 'golem' ? 0.5 : 0.9) }; }
+    const evolving = p.evolving > 0 || p.evolvingVis;
     const r = drawSlime(g, pal, p.x - camX, p.y - camY, {
       t: t + p.id * 1.7, sq: p.sq, lift: p.lift, big: (p.big || 1) * (evolving ? 1 + Math.sin(t * 20) * 0.08 : 1), glow: p.stage === 3 ? 0.9 : evolving ? 1 : 0.5,
-      mouth: !!p.eating, inside, flash: p.flash > 0 || (evolving && Math.floor(t * 10) % 2 === 0),
+      mouth: !!p.eating || p.eatingVis, inside, flash: p.flash > 0 || (evolving && Math.floor(t * 10) % 2 === 0),
       lookX: p.face.x, lookY: p.face.y, parts: p.parts, stage: p.stage, puddle: p.down, hurt: p.inv > 0.7
     });
     p.top = r.top + camY;
@@ -217,7 +218,7 @@ export class Renderer {
     };
     for (const p of G.players) {
       const x = p.x - camX, y = (p.top ?? p.y - 18) - camY - 2;
-      if (G.players.length > 1 || p.down) txt(p.name, x, y, 5, p.id ? '#ffc3c0' : '#9fe8ff');
+      if (G.players.length > 1 || p.down) txt(p.name, x, y, 5, SLOT_COLORS[p.slot] || C.wh);
       if (p.down) {
         const help = G.players.length > 1 && G.players.some(q => !q.down);
         txt(help ? (p.revive > 0 ? 'Reviving...' : 'Down! Stand next to me') : 'Reforming...', x, y - 6, 4.5, C.wh);
@@ -227,7 +228,7 @@ export class Renderer {
     // "eat" prompts over dazed enemies near a player
     for (const e of G.enemies) {
       if (!G.edible(e)) continue;
-      const near = G.players.find(p => !p.down && Math.hypot(p.x - e.x, p.y - e.y) < 40);
+      const near = G.localPlayers.find(p => !p.down && Math.hypot(p.x - e.x, p.y - e.y) < 40);
       if (!near) continue;
       const key = near.id === 0 ? (document.body.classList.contains('touch') ? 'EAT' : 'E') : 'Shift';
       const bob = Math.sin(G.t * 6) * 1;

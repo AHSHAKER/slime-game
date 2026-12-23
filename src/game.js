@@ -4,7 +4,7 @@
 import { T, rng, clamp, dist, C } from './core.js';
 import { TILE, blocksWalk, ZONE_NAMES } from './worldgen.js';
 import { SKILLS, SKILL_ORDER, ENEMIES, SPAWNS, STAGE_HP, EVOLVE_AT, DAZE_AT, STAGE_NAMES } from './skills.js';
-import { ENEMY_ART } from './creatureart.js';
+import { ENEMY_ART, PALETTES } from './creatureart.js';
 import { sfx } from './audio.js';
 
 export const VIEW_W = 320, VIEW_H = 180;
@@ -28,6 +28,10 @@ export class Game {
     this.shake = 0;
     this.cam = { x: 0, y: 0 };
     this.won = false;
+    this.mode = 'local';  // 'local' (solo or same keyboard), 'host' or 'client' for online play
+    this.net = null;
+    this.nextId = 0;
+    this.remoteShots = []; this.remoteRings = []; // enemy attacks a client only draws
     this.gate = world.objects.find(o => o.kind === 'gate');
     this.shrine = world.objects.find(o => o.kind === 'shrine');
     this.zoneMap = new Uint8Array(world.w * world.h);
@@ -54,7 +58,7 @@ export class Game {
   addPlayer(i) {
     const s = this.shrine, p0 = this.players[0];
     const p = {
-      id: i, name: NAMES[i], x: p0 ? p0.x + 14 : s.x + (i ? 14 : -14), y: p0 ? p0.y : s.y + 18, r: 6,
+      id: i, slot: i, local: true, name: NAMES[i], x: p0 ? p0.x + 14 : s.x + (i ? 14 : -14), y: p0 ? p0.y : s.y + 18, r: 6,
       vx: 0, vy: 0, face: { x: 0, y: 1 }, stage: 1, essence: 0, hp: STAGE_HP[1], maxHp: STAGE_HP[1], bonusHp: 0,
       skills: ['bounce'], lv: { bounce: 1 }, sel: 0, cd: {}, inv: 0, hop: 0, lift: 0, sq: 0,
       leap: null, dash: null, eating: null, evolving: 0, down: false, downT: 0, revive: 0, flash: 0,
@@ -64,6 +68,16 @@ export class Game {
     this.events.push({ type: 'join', p });
     return p;
   }
+
+  // A player on another device, drawn from what their page shares.
+  addRemote(peer, name, slot) {
+    const p = { id: 100 + this.players.length, slot, remote: true, peer, name, x: this.shrine.x, y: this.shrine.y + 18, tx: 0, ty: 0, r: 6,
+      face: { x: 0, y: 1 }, stage: 1, hp: 8, maxHp: 8, lift: 0, sq: 0, down: false, inv: 0, flash: 0, parts: {}, skills: [], lv: {}, cd: {}, essence: 0, fresh: true };
+    this.players.push(p);
+    return p;
+  }
+  removeRemote(peer) { this.players = this.players.filter(p => p.peer !== peer); }
+  get localPlayers() { return this.players.filter(p => !p.remote); }
 
   partsFor(p) {
     const has = k => p.skills.includes(k);
@@ -108,7 +122,7 @@ export class Game {
   // ---------- enemies ----------
   makeEnemy(type, x, y) {
     const d = ENEMIES[type];
-    return { type, x, y, hx: x, hy: y, r: d.r, hp: d.hp * (type === 'golem' ? 1 + 0.5 * (this.players.length - 1) : 1), maxHp: 0, vx: 0, vy: 0,
+    return { id: ++this.nextId, type, x, y, hx: x, hy: y, r: d.r, hp: d.hp * (type === 'golem' ? 1 + 0.5 * (this.players.length - 1) : 1), maxHp: 0, vx: 0, vy: 0,
       face: 1, state: 'idle', t: this.R() * 3, stun: 0, daze: 0, flash: 0, kx: 0, ky: 0, poison: 0, hitBy: new Set(), lift: 0, zone: this.zoneOf(x, y), wobble: this.R() * 6 };
   }
   canStand(type, x, y) {
@@ -144,21 +158,45 @@ export class Game {
   update(dt, inputs) {
     this.t += dt;
     this.shake = Math.max(0, this.shake - dt * 30);
-    if (this.boss.maxHp === 0) this.boss.maxHp = this.boss.hp;
-    this.players.forEach((p, i) => this.updatePlayer(p, inputs[i] || {}, dt));
-    for (const e of this.enemies) this.updateEnemy(e, dt);
-    this.enemies = this.enemies.filter(e => !e.dead);
+    if (this.boss && this.boss.maxHp === 0) this.boss.maxHp = this.boss.hp;
+    let li = 0;
+    for (const p of this.players) {
+      if (p.remote) { this.updateRemote(p, dt); continue; }
+      this.updatePlayer(p, inputs[li++] || {}, dt);
+    }
+    if (this.mode === 'client') {
+      for (const e of this.enemies) { // enemies come from the host; just glide toward where it says they are
+        e.flash = Math.max(0, e.flash - dt);
+        if (e.tx !== undefined && !e.eatenBy) { const k = Math.min(1, dt * 12); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
+        e.t += dt;
+      }
+      for (const k of this.rocks) k.t += dt;
+    } else {
+      for (const e of this.enemies) this.updateEnemy(e, dt);
+      this.enemies = this.enemies.filter(e => !e.dead);
+    }
     this.updateShots(dt);
     this.updateFx(dt);
-    this.updateGate(dt);
-    this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0) { this.spawnTimer = 2.5; this.populate(false); }
+    if (this.mode !== 'client') {
+      this.updateGate(dt);
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) { this.spawnTimer = 2.5; this.populate(false); }
+    }
+    if (this.net) this.net.tick(dt);
     this.updateCamera(dt);
     // zone banners
     this.players.forEach((p, i) => {
       const z = this.zoneOf(p.x, p.y);
-      if (z !== this.lastZone[i]) { this.lastZone[i] = z; if (i === 0 || this.players.length === 1) this.events.push({ type: 'zone', zone: z }); }
+      if (p.remote) return;
+      if (z !== this.lastZone[i]) { this.lastZone[i] = z; if (i === 0) this.events.push({ type: 'zone', zone: z }); }
     });
+  }
+
+  updateRemote(p, dt) {
+    const k = Math.min(1, dt * 14);
+    if (p.fresh) { p.x = p.tx; p.y = p.ty; p.fresh = false; }
+    p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k;
+    p.inv = Math.max(0, p.inv - dt); p.hostInv = Math.max(0, (p.hostInv || 0) - dt);
   }
 
   updatePlayer(p, inp, dt) {
@@ -251,7 +289,17 @@ export class Game {
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.shots.push({ x: p.x, y: p.y - 6, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, l: 0.6, dmg: 4 * m, from: 'p', owner: p, img: 'shard', pierce: true, hit: new Set(), a }); }
       sfx.shards(); this.shake = 3;
     }
+    if (this.net && k !== 'bounce' && k !== 'horn') this.net.send('cast', k, Math.round(p.x), Math.round(p.y), Math.round(f.x * 100), Math.round(f.y * 100), p.stage);
     this.events.push({ type: 'hud' });
+  }
+  // Another player's skill, shown here as harmless effects (their own page does the damage).
+  cosmeticCast(p, k, x, y, fx, fy, stage) {
+    if (k === 'spore') this.clouds.push({ x, y: y - 2, r: 28 + stage * 3, t: 2.8, max: 2.8, dps: 0, owner: p, tick: 0, cosmetic: true });
+    else if (k === 'water') this.shots.push({ x: x + fx * 8, y: y - 5 + fy * 4, vx: fx * 200, vy: fy * 200, l: 0.8, dmg: 0, from: 'x', img: 'water', hit: new Set() });
+    else if (k === 'wings') this.rings.push({ x, y: y - 6, r: 4, max: 56, speed: 160, col: C.mag, dmg: 0, hit: new Set(), from: 'x' });
+    else if (k === 'crystal') for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.shots.push({ x, y: y - 6, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, l: 0.6, dmg: 0, from: 'x', img: 'shard', pierce: true, hit: new Set(), a }); }
+    const near = this.localPlayers.some(q => Math.hypot(q.x - x, q.y - y) < 200);
+    if (near) ({ spore: sfx.spore, water: sfx.shoot, wings: sfx.screech, crystal: sfx.shards }[k] || (() => {}))();
   }
 
   // ---------- eating ----------
@@ -267,22 +315,30 @@ export class Game {
     if (!best) { this.tryUse(p); return; }
     best.eatenBy = p;
     p.eating = { e: best, t: 0, dur: best.type === 'golem' ? 1.8 : 0.8, sx: best.x, sy: best.y };
+    if (this.mode === 'client') { p.eating.ask = true; this.net.send('eat', best.id); }
     sfx.chomp();
   }
   tryUse(p) {
     for (const o of this.world.objects) {
       if (Math.hypot(o.x - p.x, o.y - p.y) > 22) continue;
       if (o.kind === 'chest' && !o.opened) {
-        o.opened = true; sfx.chest();
-        for (const q of this.players) { q.bonusHp += 2; q.maxHp = STAGE_HP[q.stage] + q.bonusHp; q.hp = q.maxHp; }
-        this.text(o.x, o.y - 14, 'Heart crystal! +1 heart for everyone', C.pk, 2.4, true);
-        this.burst(o.x, o.y - 8, 24, [C.pk, C.wh, C.gold], 2);
-        this.events.push({ type: 'hud' });
+        if (this.mode === 'client') { this.net.send('chest'); return; }
+        if (this.net) this.net.send('chest');
+        this.openChest(o);
         return;
       }
       if (o.kind === 'sign') { this.events.push({ type: 'toast', text: 'North: the hollow. Evolve once to open its gate. East: ruins. West: the pond.' }); return; }
       if (o.kind === 'idol') { this.events.push({ type: 'toast', text: 'An old slime idol. Someone carved: "Eat what you fight. Become what you eat."' }); return; }
     }
+  }
+  openChest(o) {
+    o = o || this.world.objects.find(x => x.kind === 'chest');
+    if (!o || o.opened) return;
+    o.opened = true; sfx.chest();
+    for (const q of this.localPlayers) { q.bonusHp += 2; q.maxHp = STAGE_HP[q.stage] + q.bonusHp; q.hp = q.maxHp; }
+    this.text(o.x, o.y - 14, 'Heart crystal! +1 heart for everyone', C.pk, 2.4, true);
+    this.burst(o.x, o.y - 8, 24, [C.pk, C.wh, C.gold], 2);
+    this.events.push({ type: 'hud' });
   }
   updateEating(p, dt) {
     const E = p.eating, e = E.e;
@@ -290,12 +346,24 @@ export class Game {
     const k = Math.min(1, E.t / E.dur);
     e.x = E.sx + (p.x - E.sx) * Math.min(1, k * 2.2); e.y = E.sy + (p.y - 4 - E.sy) * Math.min(1, k * 2.2);
     p.sq = Math.sin(E.t * 26) * 0.14; p.big = 1.1 + Math.sin(k * Math.PI) * 0.25;
-    if (this.R() < 0.5) this.parts.push({ x: p.x + (this.R() - 0.5) * 16, y: p.y - 6, vx: 0, vy: -20 - this.R() * 20, l: 0.6, c: p.id ? C.pk : C.w2, g: 0 });
+    if (this.R() < 0.5) this.parts.push({ x: p.x + (this.R() - 0.5) * 16, y: p.y - 6, vx: 0, vy: -20 - this.R() * 20, l: 0.6, c: PALETTES[p.slot].glow, g: 0 });
     if (k >= 1) {
+      if (E.ask && !E.granted) { // still waiting for the host to say it's ours
+        if (E.t > E.dur + 1.5 || E.denied) { p.eating = null; p.big = 1; e.eatenBy = null; this.text(p.x, p.y - 20, 'It got away!', C.s4, 1.2); }
+        return;
+      }
       p.eating = null; p.big = 1;
       e.dead = true;
+      if (this.mode === 'client') this.enemies = this.enemies.filter(x => x !== e);
       this.gain(p, e);
     }
+  }
+  remoteEat(p, eid) {
+    const e = this.enemies.find(x => x.id === eid);
+    if (!e || !this.edible(e) || Math.hypot(e.x - p.x, e.y - p.y) > 70) { this.net.send('deny', p.peer, eid); return; }
+    e.eatenBy = p; e.dead = true;
+    this.net.send('grant', p.peer, eid);
+    if (e.type === 'golem') this.winZone(p);
   }
   gain(p, e) {
     const d = ENEMIES[e.type];
@@ -313,9 +381,9 @@ export class Game {
         sfx.levelUp();
       } else sfx.orb();
     }
-    this.burst(p.x, p.y - 8, 22, [C.gold, C.wh, p.id ? C.pk : C.w2], 1.6);
+    this.burst(p.x, p.y - 8, 22, [C.gold, C.wh, PALETTES[p.slot].glow], 1.6);
     this.addEssence(p, d.essence);
-    if (e.type === 'golem') this.winZone(p);
+    if (e.type === 'golem' && this.mode !== 'client') this.winZone(p);
     this.events.push({ type: 'hud' });
   }
   addEssence(p, n) {
@@ -335,20 +403,30 @@ export class Game {
     this.events.push({ type: 'evolve', p, name: STAGE_NAMES[p.stage] });
   }
   winZone(p) {
+    if (this.won) return;
     this.won = true;
-    for (const q of this.players) if (q.stage < 3) { if (q !== p) { if (!q.skills.includes('crystal')) { q.skills.push('crystal'); q.lv.crystal = 1; } } this.startEvolve(q, 3); }
+    if (this.mode === 'host') this.net.send('win');
+    for (const q of this.localPlayers) if (q.stage < 3) { if (!q.skills.includes('crystal')) { q.skills.push('crystal'); q.lv.crystal = 1; } this.startEvolve(q, 3); }
     setTimeout(() => { sfx.win(); this.events.push({ type: 'win' }); }, 1600);
   }
 
   // ---------- combat ----------
   alive(e) { return !e.dead && !e.eatenBy && !(e.type === 'golem' && e.state === 'sleep'); }
-  damage(e, n, kx, ky, by) {
+  damage(e, n, kx, ky, by, stun) {
     if (!this.alive(e)) return;
+    if (this.mode === 'client') {
+      n = Math.round(n * 10) / 10;
+      this.net.send('hit', e.id, n, Math.round(kx), Math.round(ky), stun || 0);
+      e.flash = 0.12; sfx.hit(); this.burst(e.x, e.y - 5, 5, [C.wh, C.gold], 1);
+      this.text(e.x, e.y - (e.type === 'golem' ? 40 : 14), String(n), C.wh, 0.8);
+      return;
+    }
     if (e.type === 'golem') {
       if (e.state === 'tired') n *= 2;
       kx *= 0.05; ky *= 0.05;
     }
     n = Math.round(n * 10) / 10;
+    if (stun && e.type !== 'golem') e.stun = Math.max(e.stun, stun);
     e.hp -= n; e.flash = 0.12; e.kx += kx; e.ky += ky;
     this.text(e.x, e.y - (e.type === 'golem' ? 40 : 14), String(Math.round(n * 10) / 10), C.wh, 0.8);
     sfx.hit();
@@ -374,6 +452,10 @@ export class Game {
     for (let i = 0; i < Math.min(4, n); i++) this.orbs.push({ x: e.x, y: e.y - 4, vx: (this.R() - 0.5) * 60, vy: (this.R() - 0.5) * 60, v: n / Math.min(4, n), t: 0 });
   }
   hurtPlayer(p, n, fromX, fromY) {
+    if (p.remote) {
+      if (this.mode !== 'host' || p.down || p.inv > 0 || p.hostInv > 0) return;
+      p.hostInv = 1.1; this.net.send('hurt', p.peer, n, Math.round(fromX), Math.round(fromY)); return;
+    }
     if (p.inv > 0 || p.down || p.evolving > 0 || p.eating) return;
     p.hp -= n; p.inv = 1.1; p.flash = 0.15;
     const a = Math.atan2(p.y - fromY, p.x - fromX);
@@ -386,12 +468,12 @@ export class Game {
   updateDown(p, dt) {
     p.downT += dt;
     p.lift = 0; p.sq = 0;
-    const helper = this.players.find(q => q !== p && !q.down && Math.hypot(q.x - p.x, q.y - p.y) < 24);
+    const helper = this.players.find(q => q !== p && !q.down && Math.hypot(q.x - p.x, q.y - p.y) < 26);
     if (helper) { p.revive += dt; if (this.R() < 0.4) this.burst(p.x, p.y - 4, 1, [C.wh, C.w2], 0.6); }
     else p.revive = Math.max(0, p.revive - dt);
     if (p.revive > 1.6) { p.down = false; p.revive = 0; p.hp = Math.ceil(p.maxHp / 2); p.inv = 2; sfx.heal(); this.text(p.x, p.y - 18, 'Revived!', C.g4, 1.5, true); this.events.push({ type: 'hud' }); }
     if (this.players.every(q => q.down) && p.downT > 2.4) {
-      for (const q of this.players) {
+      for (const q of this.localPlayers) {
         q.down = false; q.hp = q.maxHp; q.inv = 2; q.x = this.shrine.x + (q.id ? 14 : -14); q.y = this.shrine.y + 18;
         if (q.stage === 1) q.essence = Math.floor(q.essence * 0.75);
       }
@@ -488,6 +570,8 @@ export class Game {
     if (e.state === 'sleep') {
       if (this.players.some(p => !p.down && p.y < arenaY && Math.abs(p.x - e.x) < 15 * T)) {
         e.state = 'wake'; e.t = 0; sfx.roar(); this.shake = 6; this.events.push({ type: 'boss', on: true });
+        const n = this.players.filter(p => !p.down).length;
+        e.maxHp = e.hp = ENEMIES.golem.hp * (1 + 0.5 * (n - 1));
       }
       return;
     }
@@ -558,7 +642,7 @@ export class Game {
           s.hit.add(e); this.damage(e, s.dmg, s.vx * 0.4, s.vy * 0.4, s.owner);
           if (!s.pierce) { s.l = 0; this.splash(s.x, s.y + 4, true); break; }
         }
-      } else {
+      } else if (s.from === 'e') {
         for (const p of this.players) if (!p.down && Math.hypot(p.x - s.x, p.y - 5 - s.y) < p.r + 3) { this.hurtPlayer(p, s.dmg, s.x - s.vx, s.y - s.vy); s.l = 0; this.splash(s.x, s.y + 4, true); break; }
       }
     }
@@ -567,7 +651,7 @@ export class Game {
     for (const c of this.clouds) {
       c.t -= dt; c.tick -= dt;
       if (this.R() < 0.5) this.parts.push({ x: c.x + (this.R() - 0.5) * c.r * 1.6, y: c.y + (this.R() - 0.5) * c.r, vx: 0, vy: -6, l: 0.8, c: this.R() < 0.5 ? '#9a7b4f' : C.g4, g: 0 });
-      if (c.tick <= 0) {
+      if (c.tick <= 0 && !c.cosmetic) {
         c.tick = 0.4;
         for (const e of this.enemies) if (this.alive(e) && Math.hypot(e.x - c.x, (e.y - c.y) * 1.4) < c.r) { this.damage(e, c.dps * 0.4, 0, 0, c.owner); e.poison = 0.5; }
       }
@@ -578,7 +662,7 @@ export class Game {
       r.r += r.speed * dt;
       if (r.from === 'p' && (r.dmg || r.stun)) {
         for (const e of this.enemies) if (this.alive(e) && !r.hit.has(e) && Math.abs(Math.hypot(e.x - r.x, e.y - r.y) - r.r) < 8) {
-          r.hit.add(e); if (r.stun && e.type !== 'golem') e.stun = r.stun; if (r.dmg) this.damage(e, r.dmg, 0, 0, r.owner);
+          r.hit.add(e); if (r.stun && e.type !== 'golem' && this.mode !== 'client') e.stun = r.stun; if (r.dmg) this.damage(e, r.dmg, 0, 0, r.owner, r.stun);
         }
       } else if (r.from === 'e') {
         for (const p of this.players) if (!r.hit.has(p) && !p.down && Math.abs(Math.hypot(p.x - r.x, (p.y - r.y) * 1.3) - r.r) < 7) {
@@ -589,7 +673,7 @@ export class Game {
     }
     this.rings = this.rings.filter(r => r.r < r.max);
 
-    for (const k of this.rocks) {
+    if (this.mode !== 'client') for (const k of this.rocks) {
       k.t += dt;
       if (k.t >= k.dur && !k.done) {
         k.done = true; sfx.land(); this.shake = Math.max(this.shake, 3);
@@ -597,15 +681,15 @@ export class Game {
         for (const p of this.players) if (!p.down && Math.hypot(p.x - k.tx, p.y - k.ty) < 15) this.hurtPlayer(p, 2, k.tx, k.ty);
       }
     }
-    this.rocks = this.rocks.filter(k => !k.done);
+    if (this.mode !== 'client') this.rocks = this.rocks.filter(k => !k.done);
 
-    for (const o of this.orbs) {
+    if (this.mode !== 'client') for (const o of this.orbs) {
       o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.vx *= Math.pow(0.05, dt); o.vy *= Math.pow(0.05, dt);
       if (o.t < 0.3) continue;
       const p = this.nearestPlayer(o, 46);
       if (p) {
         const a = Math.atan2(p.y - 5 - o.y, p.x - o.x); o.vx += Math.cos(a) * 500 * dt; o.vy += Math.sin(a) * 500 * dt;
-        if (Math.hypot(p.x - o.x, p.y - 5 - o.y) < 8) { o.gone = true; sfx.orb(); this.addEssence(p, o.v); }
+        if (Math.hypot(p.x - o.x, p.y - 5 - o.y) < 8) { o.gone = true; if (p.remote) this.net.send('ess', p.peer, o.v); else { sfx.orb(); this.addEssence(p, o.v); } }
       }
       if (o.t > 14) o.gone = true;
     }
@@ -641,8 +725,8 @@ export class Game {
 
   // ---------- camera ----------
   focus() {
-    const ps = this.players.filter(p => !p.down);
-    const list = ps.length ? ps : this.players;
+    const mine = this.localPlayers, ps = mine.filter(p => !p.down);
+    const list = ps.length ? ps : mine;
     return { x: list.reduce((a, p) => a + p.x, 0) / list.length, y: list.reduce((a, p) => a + p.y, 0) / list.length };
   }
   snapCamera() { const f = this.focus(); this.cam.x = f.x - VIEW_W / 2; this.cam.y = f.y - VIEW_H / 2; this.clampCam(); }
@@ -653,7 +737,8 @@ export class Game {
     this.cam.y += (f.y - VIEW_H / 2 - this.cam.y) * Math.min(1, dt * 5);
     this.clampCam();
     // two players on one screen: keep both inside the view
-    if (this.players.length > 1) for (const p of this.players) {
+    const loc = this.localPlayers;
+    if (loc.length > 1) for (const p of loc) {
       p.x = clamp(p.x, this.cam.x + 8, this.cam.x + VIEW_W - 8);
       p.y = clamp(p.y, this.cam.y + 14, this.cam.y + VIEW_H - 4);
     }

@@ -3,7 +3,7 @@
 import { C, T, mk } from './core.js';
 import { TILE } from './worldgen.js';
 import { SKILLS, STAGE_NAMES, EVOLVE_AT } from './skills.js';
-import { drawSlime, PALETTES, EVOLVED, skillIcons } from './creatureart.js';
+import { drawSlime, PALETTES, EVOLVED, skillIcons, SLOT_COLORS } from './creatureart.js';
 import { ZONE_NAMES } from './worldgen.js';
 
 const $ = s => document.querySelector(s);
@@ -29,7 +29,7 @@ export class Hud {
   }
 
   refresh() {
-    this.game.players.forEach((pl, i) => {
+    this.game.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
       P.nm.innerHTML = `${pl.name} <small>· ${STAGE_NAMES[pl.stage]}</small>`;
       const hearts = [];
@@ -57,12 +57,14 @@ export class Hud {
 
   tick(dt) {
     const G = this.game;
-    G.players.forEach((pl, i) => {
+    G.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
       P.skills.querySelectorAll('.slot[data-k]').forEach(s => { const k = s.dataset.k, cd = pl.cd[k] || 0; s.querySelector('.cd').style.height = (cd / SKILLS[k].cd * 100) + '%'; });
       P.face.clearRect(0, 0, 28, 28);
-      drawSlime(P.face, pl.stage === 3 ? EVOLVED[i] : PALETTES[i], 14, 25, { t: G.t, sq: Math.sin(G.t * 3) * 0.06, glow: 0.3, stage: Math.min(pl.stage, 2), parts: pl.parts, puddle: pl.down });
+      drawSlime(P.face, pl.stage === 3 ? EVOLVED[pl.slot] : PALETTES[pl.slot], 14, 25, { t: G.t, sq: Math.sin(G.t * 3) * 0.06, glow: 0.3, stage: Math.min(pl.stage, 2), parts: pl.parts, puddle: pl.down });
     });
+    this.partyT = (this.partyT || 0) - dt;
+    if (this.partyT <= 0 && G.net) { this.partyT = 0.25; this.drawParty(); }
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) $('#banner').classList.remove('on'); }
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $('#toast').classList.remove('on'); }
     this.miniT = (this.miniT || 0) - dt;
@@ -92,6 +94,20 @@ export class Hud {
     if (ev.type === 'win') { $('#boss').hidden = true; $('#win').hidden = false; return; }
   }
 
+  // Room code and everyone in the room, for online play.
+  drawParty() {
+    const G = this.game, net = G.net, el = $('#party');
+    el.hidden = false; $('#join').hidden = true;
+    const rows = G.players.map(p => {
+      const pct = Math.max(0, Math.min(100, p.hp / p.maxHp * 100));
+      const name = p.name.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+      return `<div class="dot"><em style="background:${SLOT_COLORS[p.slot] || '#fff'}"></em><span>${name}${p.remote ? '' : ' (you)'}${net.isHost && !p.remote ? ' · host' : ''}</span><s style="--hp:${p.down ? 0 : pct}%"></s></div>`;
+    }).join('');
+    const status = net.status === 'full' ? 'Room is full (5 slimes)' : `${G.players.length} of 5 slimes`;
+    const html = `<div class="code"><span>Room</span><b>${net.code}</b></div><small>${status}</small>${rows}`;
+    if (html !== this.partyHtml) { this.partyHtml = html; el.innerHTML = html; }
+  }
+
   banner(title, sub) { const b = $('#banner'); b.querySelector('b').textContent = title; b.querySelector('span').textContent = sub || ''; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); this.bannerT = 3.2; }
   toast(text) { const t = $('#toast'); t.textContent = text; t.classList.add('on'); this.toastT = 4.5; }
 
@@ -112,6 +128,6 @@ export class Hud {
     if (G.boss && !G.won) { g.fillStyle = C.red; g.fillRect(Math.floor(G.boss.x / T) - 1, Math.floor(G.boss.y / T) - 1, 3, 3); }
     g.fillStyle = C.w2; g.fillRect(Math.floor(G.shrine.x / T), Math.floor(G.shrine.y / T), 1, 1);
     for (const o of W.objects) if (o.kind === 'chest' && !o.opened) { g.fillStyle = C.gold; g.fillRect(Math.floor(o.x / T), Math.floor(o.y / T), 2, 1); }
-    G.players.forEach(p => { g.fillStyle = C.ink; g.fillRect(Math.floor(p.x / T) - 2, Math.floor(p.y / T) - 2, 5, 5); g.fillStyle = p.id ? C.pk : C.w2; g.fillRect(Math.floor(p.x / T) - 1, Math.floor(p.y / T) - 1, 3, 3); });
+    G.players.forEach(p => { g.fillStyle = C.ink; g.fillRect(Math.floor(p.x / T) - 2, Math.floor(p.y / T) - 2, 5, 5); g.fillStyle = SLOT_COLORS[p.slot] || C.wh; g.fillRect(Math.floor(p.x / T) - 1, Math.floor(p.y / T) - 1, 3, 3); });
   }
 }

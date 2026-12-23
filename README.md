@@ -26,6 +26,17 @@ then visit http://localhost:8000. Add `?seed=42` to the address for a different 
 
 Gamepads work for both players. P pauses, M mutes. Phones get an on-screen stick.
 
+### Online co-op (2 to 5 players)
+
+On the title screen, **Host online** gives a 4-letter room code. Friends open the same page, type the code and press **Join room**.
+Online play uses the claude.ai `room` capability, so it works when the page is opened on claude.ai by people the page is shared with.
+Served anywhere else, rooms only link tabs of the same browser (handy for testing).
+
+- The host's page runs the enemies and the boss and shares a snapshot of them about 20 times a second.
+- Everyone moves their own slime on their own page, so movement never lags. Hits, eating and the chest go through the host, so two slimes can't eat the same enemy.
+- If the host leaves, the next page takes over from the last snapshot and the game goes on. A dropped phone that comes back rejoins as the same slime.
+- Your slime's stage, skills and levels are saved in your browser per room code, so a reload keeps them.
+
 ## How it plays
 
 - **Eat to steal:** an enemy at low health gets dazed (stars over its head). Eat it to steal its skill. Eating the same kind again levels the skill up, to level 5.
@@ -48,6 +59,7 @@ Plain ES modules, no build step. All art and sound are made in code.
 | `src/game.js` | Game rules: movement, skills, eating, evolving, enemies, the golem |
 | `src/render.js` | Draws a frame: depth sorting, effects, cave lighting, sharp text |
 | `src/hud.js` | Panels, skill bar, minimap, banners |
+| `src/net.js` | Online co-op: room codes, host snapshots, event logs, host hand-off |
 | `src/input.js`, `src/audio.js`, `src/main.js` | Controls, sound effects, startup and the game loop |
 
 ## Tests
@@ -55,6 +67,7 @@ Plain ES modules, no build step. All art and sound are made in code.
 ```
 node test/worldgen.test.mjs   # placement rules on 5 maps, every place reachable
 node test/sim.test.mjs        # 3 minutes of random play, then a full boss fight
+node test/net.test.mjs        # 3 players in a fake room: hits, eating, damage, chest, host leaving
 ```
 
 See `docs/PLAN.md` for what comes next.

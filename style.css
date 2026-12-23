@@ -73,3 +73,22 @@ body.touch .keys { display: none; }
 @media (max-width: 700px) { .keys { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { #banner.on { animation-duration: .01s; opacity: 1; } }
 body.touch .join { display: none; }
+.party { right: 1.4%; top: 2.4%; min-width: 11em; font-size: .85em; }
+.party .code { display: flex; justify-content: space-between; align-items: baseline; gap: .6em; }
+.party .code span { color: var(--mute); }
+.party .code b { color: var(--gold); letter-spacing: .14em; font-size: 1.3em; }
+.party small { display: block; color: var(--mute); margin-bottom: .2em; }
+.party .dot { display: flex; align-items: center; gap: .4em; margin-top: .2em; }
+.party .dot em { width: .7em; height: .7em; display: block; flex: none; box-shadow: 0 0 0 .1em var(--ink); }
+.party .dot span { white-space: nowrap; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.party .dot s { width: 3.5em; flex: none; height: .35em; background: #262b44; text-decoration: none; position: relative; }
+.party .dot s::after { content: ""; position: absolute; inset: 0; width: var(--hp); background: #63c74d; }
+.menu { display: grid; gap: .6em; justify-items: center; margin: .4em 0 .2em; }
+.menu .row { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; align-items: center; }
+.btn.alt { background: #8b9bb4; box-shadow: inset 0 -.2em 0 #5a6988, 0 0 0 .15em var(--ink); }
+.btn.small { font-size: 1em; padding: .35em 1em; }
+.field { font: 600 1.05em "Pixelify Sans"; color: var(--text); background: #262b44; border: 0; padding: .4em .6em; box-shadow: inset 0 0 0 .14em var(--edge); width: 9em; text-align: center; }
+.field.code { width: 5.5em; letter-spacing: .2em; text-transform: uppercase; }
+.field:focus { outline: .14em solid var(--teal); }
+.netnote { color: var(--mute); font-size: .8em; min-height: 1.3em; margin: .3em 0 0; }
+.netnote b { color: var(--gold); }
