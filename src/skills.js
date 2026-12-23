@@ -4,7 +4,7 @@ export const SKILLS = {
   bounce: { name: 'Bounce', cd: 0.6, role: 'Starter', desc: 'Hop forward and slam down. Hop over shockwaves' },
   spore: { name: 'Spore Puff', cd: 3.2, role: 'Area', desc: 'A poison cloud around you. Poisoned enemies take 25% more damage' },
   horn: { name: 'Horn Charge', cd: 2.2, role: 'Burst', desc: 'Charge and gore everything in the way. Breaks beetle shells' },
-  wings: { name: 'Bat Wings', cd: 3.5, role: 'Control', desc: 'Fly over deep water and lava. Screech stuns everything nearby' },
+  wings: { name: 'Bat Wings', cd: 3.5, role: 'Control', desc: 'Fly over deep water and lava. Screech stuns everything nearby, and screeched enemies, bosses too, take 30% more damage for 4 seconds' },
   water: { name: 'Water Bullet', cd: 0.55, role: 'Ranged', desc: 'A fast water bullet. Puts out burning and hits hardest on fire creatures' },
   web: { name: 'Web Shot', cd: 1.1, role: 'Control', desc: 'Sticky web that holds an enemy in place for 2 seconds' },
   tail: { name: 'Tail Whip', cd: 1.6, role: 'Defense', desc: 'Spin and knock everything away, dizzy for a moment. Stops charges' },
@@ -115,5 +115,5 @@ export const CORE_ORDER = ['stone', 'frost', 'ember', 'bog'];
 export const CORE_OF = Object.fromEntries(Object.entries(CORES).map(([k, c]) => [c.boss, k]));
 export const CORE_SLOTS = 2;
 export const STAGE_HP = { 1: 8, 2: 12, 3: 16 }; // in half hearts
-export const EVOLVE_AT = 240; // essence needed for stage 2 (about 2 to 3 minutes of eating)
+export const EVOLVE_AT = 320; // essence needed for stage 2 (about 2 to 3 minutes of eating)
 export const DAZE_AT = 0.35; // enemies can be eaten at or below this share of their health

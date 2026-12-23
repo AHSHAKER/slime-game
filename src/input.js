@@ -24,8 +24,15 @@ export const mouse = { active: false, x: 0, y: 0, left: false, right: false, whe
 export function setupMouse(stage, viewW, viewH) {
   const canvas = stage.querySelector('#game');
   const place = e => { const r = canvas.getBoundingClientRect(); mouse.x = (e.clientX - r.left) / r.width * viewW; mouse.y = (e.clientY - r.top) / r.height * viewH; };
-  addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; place(e); if (!mouse.active) { mouse.active = true; document.body.classList.add('mouse'); } });
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; place(e); mouse.active = true; document.body.classList.add('mouse'); if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; e.preventDefault(); });
+  // aim with the mouse only after it moves over the game itself; a movement key hands aim back to the keyboard
+  let lx = null, ly = null;
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return; place(e);
+    if (lx !== null && Math.hypot(e.clientX - lx, e.clientY - ly) > 3) { mouse.aiming = true; if (!mouse.active) { mouse.active = true; document.body.classList.add('mouse'); } }
+    lx = e.clientX; ly = e.clientY;
+  });
+  addEventListener('keydown', e => { if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) mouse.aiming = false; });
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; place(e); mouse.active = true; document.body.classList.add('mouse'); mouse.aiming = true; if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; e.preventDefault(); });
   stage.addEventListener('contextmenu', e => { if (e.target === canvas) e.preventDefault(); });
   canvas.addEventListener('wheel', e => { mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   addEventListener('touchstart', () => { mouse.active = false; document.body.classList.remove('mouse'); }, { passive: true, capture: true });
@@ -57,7 +64,7 @@ export function readPlayer(i) {
     st.attack ||= pad.attack; st.eat ||= pad.eat; st.next ||= pad.next;
   }
   if (i === 0 && mouse.active) {
-    st.aim = { x: mouse.x, y: mouse.y };
+    if (mouse.aiming) st.aim = { x: mouse.x, y: mouse.y };
     st.attack ||= mouse.left; st.eat ||= mouse.right;
     if (mouse.wheel > 0) st.next = true; else if (mouse.wheel < 0) st.prev = true;
     mouse.left = mouse.right = false; mouse.wheel = 0;
