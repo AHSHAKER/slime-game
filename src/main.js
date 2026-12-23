@@ -6,7 +6,7 @@ import { buildEnemyArt, drawSlime, PALETTES, EVOLVED } from './creatureart.js';
 import { Game, VIEW_W, VIEW_H } from './game.js';
 import { Renderer } from './render.js';
 import { Hud } from './hud.js';
-import { touch, readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
+import { letGo, touch, readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
 import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
 import { BOSS_OF_ZONE, BAR_SIZE, STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
@@ -163,10 +163,10 @@ $('#vNew').addEventListener('click', e => {
 });
 // tap or click a skill on your bar to pick it (handy on phones); the book box opens the skill book
 const book = new SkillBook(game, skillIcons());
-function openBook() { if (state !== 'play') return; state = 'book'; book.show(); }
+function openBook() { if (state !== 'play') return; letGo(); state = 'book'; book.show(); }
 function closeBook() { if (state !== 'book') return; book.hide(); state = 'play'; game.events.push({ type: 'hud' }); }
 book.onClose = () => { state = 'play'; game.events.push({ type: 'hud' }); };
-book.onPause = () => { state = 'pause'; $('#pause').hidden = false; game.events.push({ type: 'hud' }); };
+book.onPause = () => { letGo(); state = 'pause'; $('#pause').hidden = false; game.events.push({ type: 'hud' }); };
 $('#hud').addEventListener('pointerdown', e => {
   const p = game.localPlayers[0], el = e.target.closest('#hud0 .slot[data-k], #hud0 .page');
   if (!p || !el) return;
@@ -208,7 +208,7 @@ function loop(now) {
   } else if (state === 'play' || ((state === 'pause' || state === 'book') && game.net)) {
     if (state === 'book' && ['Escape', 'KeyK', 'Tab', 'KeyI', 'KeyB'].some(wasPressed)) closeBook();
     else if (state === 'play' && ['KeyK', 'Tab', 'KeyI', 'KeyB'].some(wasPressed)) openBook();
-    else if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'pause'; $('#pause').hidden = false; }
+    else if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) { letGo(); state = 'pause'; $('#pause').hidden = false; }
     else if (state === 'pause' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'play'; $('#pause').hidden = true; }
     if (wasPressed('KeyM')) { const m = toggleMute(); hud.toast(m ? 'Sound off (M)' : 'Sound on (M)'); }
     if (wasPressed('KeyN')) { setMusicOn(!musicOn()); hud.toast(musicOn() ? 'Music on (N)' : 'Music off (N)'); }

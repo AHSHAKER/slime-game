@@ -207,6 +207,13 @@ ok(!g.portal || g.zone === 4, 'no portal after the last zone');
   e.hp = 1; e.daze = 5; g.enemies.push(e); g.tryEat(p); for (let i = 0; i < 90; i++) g.update(1 / 60, [{}]);
   ok(p.lv.spore === 3 && p.hp === p.maxHp, `eating an elder mushroom levels Spore Puff and heals fully (lv ${p.lv.spore}, hp ${p.hp}/${p.maxHp})`);
 }
+// a single tap (one frame with cast set) casts once; later frames without it cast nothing more
+{
+  const g = new Game(generateWorld(31)); const p = g.players[0]; p.stage = 2; p.skills = ['bounce', 'water']; p.lv = {}; p.bar = ['bounce', 'water']; g.spawnTimer = 1e9;
+  let n = 0; const u = g.useSkill.bind(g); g.useSkill = (q, k) => { if (k === 'water' && !(q.cd[k] > 0)) n++; return u(q, k); };
+  g.update(1 / 60, [{ cast: 1 }]); for (let i = 0; i < 180; i++) g.update(1 / 60, [{}]);
+  ok(n === 1, `one tap on a skill casts it once (cast ${n} times in 3 s)`);
+}
 // fusions: two level 5 skills fuse into a stronger one; both parts stay
 {
   for (const [f, parts] of Object.entries(FUSIONS)) {

@@ -14,7 +14,10 @@ addEventListener('keyup', e => keys.delete(e.code));
 // never used the pad, so a solo gamepad player who clicks a menu keeps their pad.
 let kbPlayed = false, padP1 = false;
 let padForP2 = false; // set when player 2 joined on the only gamepad
-addEventListener('blur', () => keys.clear());
+export const letGo = () => { keys.clear(); mouse.held = false; }; // also used when the book or pause opens
+addEventListener('blur', letGo);
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+document.addEventListener('fullscreenchange', letGo); document.addEventListener('webkitfullscreenchange', letGo);
 
 const MAPS = [
   // Q, E and R cast bar slots 1 to 3 at once (hold to keep casting), like an action RPG; Space repeats the last one.
@@ -24,7 +27,7 @@ const MAPS = [
   { up: [], down: [], left: [], right: [], attack: [], eat: [], next: [], slots: [] }
 ];
 
-export const touch = { active: false, x: 0, y: 0, attack: false, eat: false, next: false, cast: -1, tapped: -1 };
+export const touch = { active: false, x: 0, y: 0, attack: false, eat: false, next: false, tapped: -1 };
 // Mouse on desktop: aim at the cursor, left click (hold to repeat) casts the last skill you used, right click eats.
 export const mouse = { active: false, x: 0, y: 0, left: false, held: false, right: false };
 export const mouseAiming = () => mouse.active && performance.now() - (mouse.last || 0) < 3000;
@@ -84,7 +87,7 @@ export function readPlayer(i) {
   if (i === 0 && touch.active) {
     if (touch.x || touch.y) { st.x = touch.x; st.y = touch.y; }
     st.attack ||= touch.attack; st.eat ||= touch.eat; st.next ||= touch.next;
-    if (st.cast < 0) st.cast = touch.cast >= 0 ? touch.cast : touch.tapped;
+    if (st.cast < 0) st.cast = touch.tapped;
     touch.attack = touch.eat = touch.next = false; touch.tapped = -1;
   }
   const len = Math.hypot(st.x, st.y);
@@ -138,8 +141,9 @@ export function setupTouch(root) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
   root.querySelector('#tEat').addEventListener('touchstart', e => { touch.active = true; touch.eat = true; e.preventDefault(); }, { passive: false });
   // a skill button casts its skill (with aim help); holding it keeps casting
-  const bar = root.querySelector('#tBar'); let bid = null;
-  bar.addEventListener('touchstart', e => { const el = e.target.closest('[data-i]'); if (!el) return; const t = e.changedTouches[0]; bid = t.identifier; touch.active = true; touch.cast = touch.tapped = +el.dataset.i; e.preventDefault(); }, { passive: false });
-  addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === bid) { bid = null; touch.cast = -1; } });
-  addEventListener('touchcancel', () => { bid = null; touch.cast = -1; });
+  // One tap is exactly one cast. (Holding used to repeat, but the bar is redrawn when the picked
+  // skill changes, the touched button leaves the page, its touchend never reaches us, and the
+  // skill kept casting forever.) A tap only queues one cast, so nothing can get stuck.
+  const bar = root.querySelector('#tBar');
+  bar.addEventListener('touchstart', e => { const el = e.target.closest('[data-i]'); if (!el) return; touch.active = true; touch.tapped = +el.dataset.i; e.preventDefault(); }, { passive: false });
 }
