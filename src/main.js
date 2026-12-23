@@ -9,7 +9,7 @@ import { Hud } from './hud.js';
 import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch } from './input.js';
 import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
-import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT } from './skills.js';
+import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
 
 const $ = s => document.querySelector(s);
@@ -42,29 +42,31 @@ if (savedName) $('#nick').value = savedName;
 function myName() { const n = $('#nick').value.trim().slice(0, 14) || 'Mochi'; store.set('slime-name', n); return n; }
 function restore(p) {
   const s = store.get(progressKey);
-  if (!s || !Array.isArray(s.skills)) return;
-  p.stage = Math.min(2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
+  if (!s || !Array.isArray(s.skills)) return 1;
+  const zone = Math.min(LAST_ZONE, Math.max(1, s.zone | 0));
+  p.stage = Math.min(zone > 1 ? 3 : 2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
   for (const k of p.skills) p.lv[k] = Math.min(5, Math.max(1, p.lv[k] | 0));
   p.eaten = s.eaten && typeof s.eaten === 'object' ? s.eaten : {}; p.branch = typeof s.branch === 'string' ? s.branch : null;
   p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(6, s.bonusHp | 0); p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp;
-  hud.toast('Welcome back! Your slime kept its skills.');
+  hud.toast(zone > 1 ? 'Welcome back! You pick up where you left off.' : 'Welcome back! Your slime kept its skills.');
+  return zone;
 }
 function save() {
   const p = game.localPlayers[0]; if (!p) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch });
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
 // ---------- starting ----------
-function begin(bannerSub) {
+function begin(bannerSub, zone = 1) {
   state = 'play'; $('#title').hidden = true;
+  if (zone > 1) { game.loadZone(zone); game.events = game.events.filter(e => e.type !== 'newZone'); ren.rebuild(); hud.handle({ type: 'newZone', zone }); }
   hud.refresh();
-  hud.banner('Sunny meadow', bannerSub || 'Hit an enemy until it is dazed, then eat it');
+  hud.banner(['Sunny meadow', 'Frostfen', 'Ember caves'][game.zone - 1], bannerSub || (zone > 1 ? 'Back where you left off' : 'Hit an enemy until it is dazed, then eat it'));
 }
 function startSolo() {
   unlockAudio(); if (state !== 'title') return;
   game.localPlayers[0].name = myName();
-  restore(game.localPlayers[0]);
-  begin();
+  begin('', restore(game.localPlayers[0]));
 }
 async function startOnline(isHost) {
   unlockAudio(); if (state !== 'title' || !transport) return;
@@ -75,9 +77,9 @@ async function startOnline(isHost) {
   const net = new Net(game, transport, code, isHost, p.name);
   try { await net.start(); } catch { $('#netNote').textContent = 'Could not open the room. Try again in a moment.'; return; }
   progressKey = 'slime-progress-' + code;
-  restore(p);
+  const zone = restore(p);
   addEventListener('pagehide', () => { save(); net.leave(); });
-  begin(isHost ? `Room ${code}: friends join with this code` : `Joined room ${code}`);
+  begin(isHost ? `Room ${code}: friends join with this code` : `Joined room ${code}`, isHost ? zone : 1);
   if (!isHost) setTimeout(() => { if (net.isHost) hud.toast(`Nobody was hosting ${code}, so you are hosting it now.`); }, 5000);
 }
 $('#startBtn').addEventListener('click', startSolo);
