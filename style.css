@@ -241,3 +241,9 @@ body:has(.screen:not([hidden])) #hud, body:has(.screen:not([hidden])) #touchui {
 .bk-skills > *, .bk-dex > * { grid-column: 1; }
 .bk-skills > #bookInfo, .bk-dex > #dexInfo { grid-column: 2; grid-row: 1 / span 12; margin-top: 0; align-self: start; position: sticky; top: 2.4em; }
 .bk-dex[hidden], .bk-skills[hidden] { display: none; }
+/* book on phones: a big close button in the corner, no key labels, bigger slots, and a pause button */
+.bk-head .x { margin-left: auto; min-width: 44px; min-height: 44px; display: grid; place-items: center; font-size: 1.8em; }
+.bk-pause { display: none; }
+body.touch .bk-pause { display: block; align-self: center; font: 400 .95em "Jersey 10"; color: var(--text); background: #262b44; border: 0; padding: .25em .8em; min-height: 36px; box-shadow: inset 0 0 0 .12em var(--edge); }
+body.touch .bk-head .small, body.touch #bookBar kbd { display: none; }
+body.touch #book .bk-grid .slot, body.touch #book .bk-bar .slot { width: max(2.45em, 40px); height: max(2.45em, 40px); }
