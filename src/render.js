@@ -47,6 +47,9 @@ export class Renderer {
     const objs = W.objects.filter(o => inView(o.x, o.y));
     for (const o of objs) if (FLAT.has(o.kind)) drawObject(g, o, o.x - camX, o.y - camY, t, W);
 
+    // slime trails
+    for (const d of G.goo) { g.globalAlpha = Math.min(0.55, d.t * 0.4); px(g, d.c, Math.round(d.x - camX) - 1, Math.round(d.y - camY), d.s > 1 ? 3 : 2, 1); px(g, d.c, Math.round(d.x - camX), Math.round(d.y - camY) - 1, 1, 1); }
+    g.globalAlpha = 1;
     this.drawGroundFx(camX, camY);
 
     // depth-sorted things
@@ -74,6 +77,7 @@ export class Renderer {
     this.drawAmbient(camX, camY);
     this.drawLighting(camX, camY);
     g.drawImage(this.vig, 0, 0);
+    if (G.flash > 0) { g.globalAlpha = Math.min(0.5, G.flash); px(g, C.wh, 0, 0, VIEW_W, VIEW_H); g.globalAlpha = 1; }
     this.drawOverlay(camX, camY);
   }
 

@@ -7,9 +7,9 @@ import { Game, VIEW_W, VIEW_H } from './game.js';
 import { Renderer } from './render.js';
 import { Hud } from './hud.js';
 import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch } from './input.js';
-import { unlockAudio, toggleMute } from './audio.js';
+import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
-import { STAGE_HP, ENEMIES, SKILLS, BRANCHES } from './skills.js';
+import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
 
 const $ = s => document.querySelector(s);
@@ -46,7 +46,7 @@ function restore(p) {
   p.stage = Math.min(2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
   for (const k of p.skills) p.lv[k] = Math.min(5, Math.max(1, p.lv[k] | 0));
   p.eaten = s.eaten && typeof s.eaten === 'object' ? s.eaten : {}; p.branch = typeof s.branch === 'string' ? s.branch : null;
-  p.essence = Math.min(100, s.essence | 0); p.bonusHp = Math.min(6, s.bonusHp | 0); p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp;
+  p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(6, s.bonusHp | 0); p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp;
   hud.toast('Welcome back! Your slime kept its skills.');
 }
 function save() {
@@ -118,10 +118,15 @@ function loop(now) {
     if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'pause'; $('#pause').hidden = false; }
     else if (state === 'pause' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'play'; $('#pause').hidden = true; }
     if (wasPressed('KeyM')) { const m = toggleMute(); hud.toast(m ? 'Sound off (M)' : 'Sound on (M)'); }
+    if (wasPressed('KeyN')) { setMusicOn(!musicOn()); hud.toast(musicOn() ? 'Music on (N)' : 'Music off (N)'); }
     if (!game.net && game.players.length < 2 && p2JoinPressed()) { game.addPlayer(1); hud.toast('Pip joins! Arrows move, Enter attacks, Right Shift eats, / swaps skill.'); }
     // online games keep running while paused, so the others aren't frozen; your slime just stands still
     const inputs = state === 'play' ? game.localPlayers.map((_, i) => readPlayer(i)) : [{}];
-    game.update(dt, inputs);
+    // a short hit pause freezes the action for a moment, everything else keeps drawing
+    if (game.hitstop > 0) { game.hitstop -= dt; if (game.net) game.net.tick(dt); }
+    else game.update(dt, inputs);
+    const near = game.boss && game.boss.state !== 'sleep' && game.boss.state !== 'final' && !game.won && game.localPlayers.some(p => p.y < 13 * 16);
+    playMusic(near ? 'boss' : game.zone === 2 ? 'frost' : 'meadow');
     while (game.events.length) { const ev = game.events.shift(); if (ev.type === 'newZone') { ren.rebuild(); hud.banner(ev.zone === 2 ? 'Frostfen' : 'Sunny valley', ev.zone === 2 ? 'Beat 12 creatures to crack the ice gate' : ''); } hud.handle(ev); }
     hud.tick(dt);
     saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }

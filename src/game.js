@@ -26,6 +26,10 @@ export class Game {
     this.texts = [];      // floating text (drawn on the sharp overlay)
     this.events = [];     // messages for the HUD: {type, ...}
     this.shake = 0;
+    this.hitstop = 0;   // a tiny pause on big hits, so they feel heavy
+    this.flash = 0;     // white screen flash
+    this.goo = [];      // slime trail drops
+    this.kick = { x: 0, y: 0 }; // camera nudge toward an attack
     this.cam = { x: 0, y: 0 };
     this.won = false;
     this.mode = 'local';  // 'local' (solo or same keyboard), 'host' or 'client' for online play
@@ -191,6 +195,18 @@ export class Game {
     this.t += dt;
     this.shake = Math.max(0, this.shake - dt * 30);
     this.portalCd = Math.max(0, (this.portalCd || 0) - dt);
+    this.flash = Math.max(0, this.flash - dt * 3);
+    this.kick.x *= Math.pow(0.001, dt); this.kick.y *= Math.pow(0.001, dt);
+    // slime trails: a drop every so often while a slime moves on the ground
+    for (const p of this.players) {
+      if (p.down || p.lift > 6 && !p.leap) continue;
+      const mv = Math.hypot(p.x - (p.lx ?? p.x), p.y - (p.ly ?? p.y)); p.lx = p.x; p.ly = p.y;
+      p.gooT = (p.gooT || 0) + mv;
+      if (p.gooT > 9) { p.gooT = 0; this.goo.push({ x: p.x + (this.R() - 0.5) * 4, y: p.y - 1, t: 1.4, c: PALETTES[p.slot || 0].d, s: p.stage }); }
+    }
+    for (const d of this.goo) d.t -= dt;
+    this.goo = this.goo.filter(d => d.t > 0);
+    if (this.goo.length > 120) this.goo.splice(0, this.goo.length - 120);
     if (this.boss && this.boss.maxHp === 0) this.boss.maxHp = this.boss.hp;
     let li = 0;
     for (const p of this.players) {
@@ -324,6 +340,7 @@ export class Game {
     if (!k || p.cd[k] > 0) return;
     p.cd[k] = SKILLS[k].cd;
     const m = this.mul(p, k), f = p.face;
+    this.kick.x += f.x * 3; this.kick.y += f.y * 3;
     if (k === 'bounce') { p.leap = { t: 0, dur: 0.36, dx: f.x, dy: f.y }; sfx.hop(); }
     else if (k === 'horn') { p.dash = { t: 0, dx: f.x, dy: f.y, hit: new Set() }; sfx.charge(); }
     else if (k === 'spore') { const big = this.is(p, 'mushroom') ? 1.4 : 1; this.clouds.push({ x: p.x, y: p.y - 2, r: (28 + p.stage * 3) * big, t: 2.8 * big, max: 2.8 * big, dps: 3.2 * m, owner: p, tick: 0 }); sfx.spore(); this.burst(p.x, p.y - 6, 14, ['#9a7b4f', '#c9b48a', C.g4], 1.6); }
@@ -467,6 +484,7 @@ export class Game {
       } else sfx.orb();
     }
     this.burst(p.x, p.y - 8, 22, [C.gold, C.wh, PALETTES[p.slot].glow], 1.6);
+    this.hitstop = 0.08; this.text(p.x + 10, p.y - 12, 'Gulp!', C.wh, 0.8);
     this.addEssence(p, d.essence);
     if (isBoss(e) && this.mode !== 'client') this.winZone(p);
     this.events.push({ type: 'hud' });
@@ -490,6 +508,7 @@ export class Game {
     p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp; p.flash = 0.4;
     if (p.stage === 3) p.essence = EVOLVE_AT;
     this.burst(p.x, p.y - 10, 40, [C.wh, C.yel, C.w2, C.lil], 2.4);
+    this.flash = 0.6; this.hitstop = 0.12;
     this.rings.push({ x: p.x, y: p.y - 6, r: 4, max: 70, speed: 140, col: C.yel, dmg: 0, hit: new Set(), from: 'p' });
     this.events.push({ type: 'evolve', p, name: stageName(p), perk: p.stage === 2 && p.branch ? BRANCHES[p.branch].perk : null });
   }
@@ -516,6 +535,7 @@ export class Game {
   alive(e) { return !e.dead && !e.eatenBy && !(isBoss(e) && e.state === 'sleep'); }
   damage(e, n, kx, ky, by, stun) {
     if (!this.alive(e)) return;
+    this.hitstop = Math.max(this.hitstop, isBoss(e) ? 0.03 : 0.045);
     if (this.mode === 'client') {
       n = Math.round(n * 10) / 10;
       this.net.send('hit', e.id, n, Math.round(kx), Math.round(ky), stun || 0);
@@ -560,7 +580,7 @@ export class Game {
     }
     if (p.inv > 0 || p.down || p.evolving > 0 || p.eating) return;
     if (slow) p.slow = 1.6;
-    p.hp -= n; p.inv = 1.1; p.flash = 0.15;
+    p.hp -= n; p.inv = 1.1; p.flash = 0.15; this.hitstop = Math.max(this.hitstop, 0.06); this.flash = Math.max(this.flash, 0.15);
     const a = Math.atan2(p.y - fromY, p.x - fromX);
     this.move(p, Math.cos(a) * 10, Math.sin(a) * 10, this.flies(p));
     this.shake = Math.max(this.shake, 3); sfx.hurt();
@@ -746,7 +766,7 @@ export class Game {
     }
     if (e.state === 'windup') { e.shakeX = Math.sin(e.t * 50) * 1.2; e.lift = Math.min(6, e.t * 8); if (e.t > 0.85) { e.state = 'slam'; e.t = 0; } return; }
     if (e.state === 'slam') {
-      e.lift = 0; sfx.slam(); this.shake = 9;
+      e.lift = 0; sfx.slam(); this.shake = 9; this.flash = 0.35;
       this.rings.push({ x: e.x, y: e.y, r: 8, max: 95, speed: 105, col: C.d2, dmg: 3, hit: new Set(), from: 'e', ground: true });
       this.burst(e.x, e.y, 30, [C.d1, C.d2, C.s2], 2.2, 0.5);
       e.state = 'tired'; e.t = 0; return;
@@ -816,7 +836,7 @@ export class Game {
     }
     if (e.state === 'windup') { e.shakeX = Math.sin(e.t * 50) * 1.2; e.lift = Math.min(8, e.t * 10); if (e.t > 0.8) { e.state = 'slam'; e.t = 0; } return; }
     if (e.state === 'slam') { // icicles fall from the cave roof
-      e.lift = 0; sfx.slam(); this.shake = 9;
+      e.lift = 0; sfx.slam(); this.shake = 9; this.flash = 0.35;
       this.rings.push({ x: e.x, y: e.y, r: 8, max: 70, speed: 100, col: '#bfe6ff', dmg: 2, hit: new Set(), from: 'e', ground: true });
       for (const p of this.players) if (!p.down) for (let i = 0; i < 3; i++) this.rocks.push({ sx: p.x + (this.R() - 0.5) * 60, sy: p.y - 160, tx: p.x + (this.R() - 0.5) * 60, ty: Math.min(p.y + (this.R() - 0.5) * 40, 9 * T), t: -i * 0.25, dur: 0.9, img: 'icicle' });
       e.state = 'tired'; e.t = 0; return;
@@ -944,8 +964,8 @@ export class Game {
   clampCam() { this.cam.x = clamp(this.cam.x, 0, this.world.w * T - VIEW_W); this.cam.y = clamp(this.cam.y, 0, this.world.h * T - VIEW_H); }
   updateCamera(dt) {
     const f = this.focus();
-    this.cam.x += (f.x - VIEW_W / 2 - this.cam.x) * Math.min(1, dt * 5);
-    this.cam.y += (f.y - VIEW_H / 2 - this.cam.y) * Math.min(1, dt * 5);
+    this.cam.x += (f.x + this.kick.x - VIEW_W / 2 - this.cam.x) * Math.min(1, dt * 5);
+    this.cam.y += (f.y + this.kick.y - VIEW_H / 2 - this.cam.y) * Math.min(1, dt * 5);
     this.clampCam();
     // two players on one screen: keep both inside the view
     const loc = this.localPlayers;
