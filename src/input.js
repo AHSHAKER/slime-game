@@ -4,7 +4,7 @@ const keys = new Set(), pressed = new Set();
 const typing = e => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
 addEventListener('keydown', e => {
   if (typing(e)) return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
   if (!keys.has(e.code)) pressed.add(e.code);
   keys.add(e.code);
 });
@@ -12,15 +12,16 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
 const MAPS = [
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], attack: ['Space', 'KeyJ'], eat: ['KeyE'], next: ['KeyQ', 'KeyL'],
-    slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'], book: ['KeyK', 'Tab', 'KeyI'] },
-  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], attack: ['Enter', 'NumpadEnter'], eat: ['ShiftRight', 'Numpad0', 'Period'],
-    next: ['Slash', 'NumpadDecimal'], slots: [] }
+  // Q, E and R cast bar slots 1 to 3 at once (hold to keep casting), like an action RPG; Space repeats the last one.
+  // Arrow keys move too. The second local player uses a gamepad only.
+  { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], attack: ['Space'], eat: ['KeyF'], next: [],
+    slots: [['KeyQ', 'Digit1', 'Numpad1'], ['KeyE', 'Digit2', 'Numpad2'], ['KeyR', 'Digit3', 'Numpad3']], book: ['Tab', 'KeyB', 'KeyK', 'KeyI'] },
+  { up: [], down: [], left: [], right: [], attack: [], eat: [], next: [], slots: [] }
 ];
 
-export const touch = { active: false, x: 0, y: 0, attack: false, eat: false, next: false };
-// Mouse on desktop: aim at the cursor, left click uses the picked skill, right click eats, the wheel swaps skills.
-export const mouse = { active: false, x: 0, y: 0, left: false, right: false, wheel: 0 };
+export const touch = { active: false, x: 0, y: 0, attack: false, eat: false, next: false, cast: -1, tapped: -1 };
+// Mouse on desktop: aim at the cursor, left click (hold to repeat) casts the last skill you used, right click eats.
+export const mouse = { active: false, x: 0, y: 0, left: false, held: false, right: false };
 export const mouseAiming = () => mouse.active && performance.now() - (mouse.last || 0) < 3000;
 export function setupMouse(stage, viewW, viewH) {
   const canvas = stage.querySelector('#game');
@@ -33,9 +34,10 @@ export function setupMouse(stage, viewW, viewH) {
     lx = e.clientX; ly = e.clientY;
   });
   // keyboard-only players: a resting mouse stops aiming 3 seconds after it last moved
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; place(e); mouse.active = true; mouse.last = performance.now(); if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; e.preventDefault(); });
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; place(e); mouse.active = true; mouse.last = performance.now(); if (e.button === 0) mouse.left = mouse.held = true; if (e.button === 2) mouse.right = true; e.preventDefault(); });
+  addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) mouse.held = false; });
+  addEventListener('blur', () => { mouse.held = false; });
   stage.addEventListener('contextmenu', e => { if (e.target === canvas) e.preventDefault(); });
-  canvas.addEventListener('wheel', e => { mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   addEventListener('touchstart', () => { mouse.active = false; }, { passive: true, capture: true });
 }
 
@@ -48,33 +50,34 @@ function padState(i) {
   let x = p.axes[0] || 0, y = p.axes[1] || 0;
   if (Math.hypot(x, y) < 0.25) { x = 0; y = 0; }
   if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) y = -1; if (b(13)) y = 1;
-  const now = { attack: b(0), eat: b(2) || b(1), next: b(5) || b(4), start: b(9) };
+  // X, Y and B cast bar slots 1 to 3; A or a trigger eats
+  const now = { eat: b(0) || b(6) || b(7), start: b(9) }, cast = [2, 3, 1].findIndex(n => b(n));
   const prev = prevPad[i], edge = k => now[k] && !prev[k];
   prevPad[i] = now;
-  return { x, y, attack: edge('attack'), eat: edge('eat'), next: edge('next'), start: edge('start'), any: now.attack || now.start };
+  return { x, y, cast, eat: edge('eat'), start: edge('start'), any: cast >= 0 || now.start };
 }
 
 // Reads this frame's input for player index i (0 or 1).
 export function readPlayer(i) {
   const m = MAPS[i], down = list => list.some(k => keys.has(k)), hit = list => list.some(k => pressed.has(k));
   let x = (down(m.right) ? 1 : 0) - (down(m.left) ? 1 : 0), y = (down(m.down) ? 1 : 0) - (down(m.up) ? 1 : 0);
-  const st = { x, y, attack: hit(m.attack), eat: hit(m.eat), next: hit(m.next), slot: m.slots.findIndex(k => pressed.has(k)) };
+  const st = { x, y, attack: down(m.attack), eat: hit(m.eat), next: hit(m.next), slot: -1, cast: m.slots.findIndex(list => down(list) || hit(list)) };
   const pad = padState(i);
   if (pad) {
     if (pad.x || pad.y) { st.x = pad.x; st.y = pad.y; }
-    st.attack ||= pad.attack; st.eat ||= pad.eat; st.next ||= pad.next;
+    if (st.cast < 0) st.cast = pad.cast; st.eat ||= pad.eat;
   }
   if (i === 0 && mouse.active) {
     if (mouseAiming()) st.aim = { x: mouse.x, y: mouse.y };
-    st.attack ||= mouse.left; st.eat ||= mouse.right;
-    if (mouse.wheel > 0) st.next = true; else if (mouse.wheel < 0) st.prev = true;
-    mouse.left = mouse.right = false; mouse.wheel = 0;
+    st.attack ||= mouse.left || mouse.held; st.eat ||= mouse.right;
+    mouse.left = mouse.right = false;
   }
   if (pad && (pad.x || pad.y || pad.any) && mouse.active) mouse.active = false;
   if (i === 0 && touch.active) {
     if (touch.x || touch.y) { st.x = touch.x; st.y = touch.y; }
     st.attack ||= touch.attack; st.eat ||= touch.eat; st.next ||= touch.next;
-    touch.attack = touch.eat = touch.next = false;
+    if (st.cast < 0) st.cast = touch.cast >= 0 ? touch.cast : touch.tapped;
+    touch.attack = touch.eat = touch.next = false; touch.tapped = -1;
   }
   const len = Math.hypot(st.x, st.y);
   if (len > 1) { st.x /= len; st.y /= len; }
@@ -83,7 +86,6 @@ export function readPlayer(i) {
 
 export const wasPressed = code => pressed.has(code);
 export function p2JoinPressed() {
-  if (MAPS[1].attack.some(k => pressed.has(k))) return true;
   const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
   return pads.length > 1 && pads[1].buttons.some(b => b.pressed);
 }
@@ -110,7 +112,10 @@ export function setupTouch(root) {
     }
   }, { passive: true });
   addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === id) { id = null; touch.x = touch.y = 0; knob.style.transform = ''; } });
-  for (const [sel, key] of [['#tAttack', 'attack'], ['#tEat', 'eat'], ['#tNext', 'next']]) {
-    root.querySelector(sel).addEventListener('touchstart', e => { touch.active = true; touch[key] = true; e.preventDefault(); }, { passive: false });
-  }
+  root.querySelector('#tEat').addEventListener('touchstart', e => { touch.active = true; touch.eat = true; e.preventDefault(); }, { passive: false });
+  // a skill button casts its skill (with aim help); holding it keeps casting
+  const bar = root.querySelector('#tBar'); let bid = null;
+  bar.addEventListener('touchstart', e => { const el = e.target.closest('[data-i]'); if (!el) return; const t = e.changedTouches[0]; bid = t.identifier; touch.active = true; touch.cast = touch.tapped = +el.dataset.i; e.preventDefault(); }, { passive: false });
+  addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === bid) { bid = null; touch.cast = -1; } });
+  addEventListener('touchcancel', () => { bid = null; touch.cast = -1; });
 }

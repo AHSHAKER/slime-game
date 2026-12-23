@@ -42,14 +42,14 @@ ok(g.gate.open, 'gate should open after evolving');
   ok(Number.isFinite(q.x), 'all eight skills run');
 }
 // 4. boss fight: both players walk in and spam skills at the golem
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.down = false; q.hp = q.maxHp; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water']; q.bar = null; q.lv = { bounce: 3, spore: 3, horn: 3, wings: 2, water: 3 }; }
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.down = false; q.hp = q.maxHp; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water']; q.bar = ['water', 'spore', 'bounce']; q.lv = { bounce: 3, spore: 3, horn: 3, wings: 2, water: 3 }; }
 let woke = false, frames = 0;
 while (g.boss.state !== 'final' && frames < 60 * 240) {
   frames++;
   const inp = g.players.map(q => {
     const b = g.boss, a = Math.atan2(b.y - q.y, b.x - q.x), d = Math.hypot(b.x - q.x, b.y - q.y);
     q.face = { x: Math.cos(a), y: Math.sin(a) };
-    q.sel = q.skills.indexOf(frames % 120 < 60 ? 'water' : 'spore');
+    q.sel = g.barOf(q).indexOf(frames % 120 < 60 ? 'water' : 'spore');
     if (q.down) { q.down = false; q.hp = q.maxHp; } // keep the bots alive; we are testing the boss, not the bots
     return { x: d > 50 ? Math.cos(a) : 0, y: d > 50 ? Math.sin(a) : 0, attack: frames % 8 === 0 };
   });
@@ -78,13 +78,13 @@ ok(g.boss && g.boss.type === 'yeti', 'the yeti waits in its cave');
 for (let k = 0; k < 12; k++) g.countKill();
 for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.gate.open, 'beating 12 creatures opens the ice gate');
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'pounce']; q.bar = null; q.lv = { bounce: 3, water: 3, frost: 3, pounce: 3 }; }
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'pounce']; q.bar = ['water', 'frost', 'bounce']; q.lv = { bounce: 3, water: 3, frost: 3, pounce: 3 }; }
 frames = 0;
 while (g.boss.state !== 'final' && frames < 60 * 300) {
   frames++;
   const inp = g.players.map(q => {
     const b = g.boss, a = Math.atan2(b.y - q.y, b.x - q.x), d = Math.hypot(b.x - q.x, b.y - q.y);
-    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = q.skills.indexOf(frames % 90 < 45 ? 'water' : 'frost');
+    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = g.barOf(q).indexOf(frames % 90 < 45 ? 'water' : 'frost');
     if (q.down) { q.down = false; q.hp = q.maxHp; }
     return { x: d > 50 ? Math.cos(a) : 0, y: d > 50 ? Math.sin(a) : 0, attack: frames % 8 === 0 };
   });
@@ -122,13 +122,13 @@ ok(Number.isFinite(p.x) && p.parts.flame && p.parts.shell, 'Fireball, Shell Guar
 for (let k = 0; k < 10; k++) g.countKill();
 for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.gate.open, 'beating 10 creatures opens the basalt gate');
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.bar = null; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.bar = ['water', 'fireball', 'frost']; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
 frames = 0; const seen = new Set();
 while (g.boss.state !== 'final' && frames < 60 * 300) {
   frames++; seen.add(g.boss.state);
   const inp = g.players.map(q => {
     const b = g.boss, a = Math.atan2(b.y - q.y, b.x - q.x), d = Math.hypot(b.x - q.x, b.y - q.y);
-    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = q.skills.indexOf(frames % 90 < 45 ? 'water' : 'fireball');
+    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = g.barOf(q).indexOf(frames % 90 < 45 ? 'water' : 'fireball');
     if (q.down) { q.down = false; q.hp = q.maxHp; }
     return { x: d > 50 ? Math.cos(a) : 0, y: d > 50 ? Math.sin(a) : 0, attack: frames % 8 === 0 };
   });
@@ -155,13 +155,13 @@ for (let k = 0; k < 10; k++) g.countKill();
 for (let i = 0; i < 60 * 3; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.gate.open, 'beating 10 creatures clears the bramble gate');
 g.enemies = g.enemies.filter(e => e === g.boss);
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.bar = null; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
+for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.skills = ['bounce', 'water', 'frost', 'fireball']; q.bar = ['water', 'fireball', 'frost']; q.lv = { bounce: 3, water: 3, frost: 3, fireball: 3 }; }
 frames = 0; const seen4 = new Set();
 while (g.boss.state !== 'final' && frames < 60 * 300) {
   frames++; seen4.add(g.boss.state);
   const inp = g.players.map(q => {
     const b = g.boss, a = Math.atan2(b.y - q.y, b.x - q.x), d = Math.hypot(b.x - q.x, b.y - q.y);
-    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = q.skills.indexOf(frames % 90 < 45 ? 'water' : 'fireball');
+    q.face = { x: Math.cos(a), y: Math.sin(a) }; q.sel = g.barOf(q).indexOf(frames % 90 < 45 ? 'water' : 'fireball');
     if (q.down) { q.down = false; q.hp = q.maxHp; }
     return { x: d > 50 ? Math.cos(a) : 0, y: d > 50 ? Math.sin(a) : 0, attack: frames % 8 === 0 };
   });
@@ -174,20 +174,28 @@ const wb = g.boss; p.x = wb.x - 10; p.y = wb.y; p.eating = null; p.leap = p.dash
 g.tryEat(p); for (let i = 0; i < 60 * 5; i++) { g.update(dt, [{}, {}]); g.events.length = 0; }
 ok(g.won && p.skills.includes('hex'), 'eating the witch clears the Gloom marsh and gives Hex');
 ok(!g.portal || g.zone === 4, 'no portal after the last zone');
-{ // the action bar holds six skills; the rest wait in the skill book
-  const q = g.players[1]; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water', 'web']; q.lv = {}; for (const k of q.skills) q.lv[k] = 1; q.bar = null;
-  ok(g.barOf(q).length === 6, 'six skills fill the bar');
+{ // the action bar holds three skills (Q, E, R); the rest wait in the skill book
+  const q = g.players[1]; q.skills = ['bounce', 'spore', 'horn']; q.lv = {}; for (const k of q.skills) q.lv[k] = 1; q.bar = null;
+  ok(g.barOf(q).length === 3, 'three skills fill the bar');
   const e = g.makeEnemy('spider', q.x, q.y); e.maxHp = e.hp; g.gain(q, { type: 'lizard' });
-  ok(q.skills.includes('tail') && !g.barOf(q).includes('tail'), 'a seventh skill goes into the book, not the bar');
-  ok(g.equip(q, 'tail', 2) && g.barOf(q)[2] === 'tail' && g.barOf(q).length === 6, 'equipping into a slot swaps the old skill out');
-  g.unequip(q, 'tail'); ok(!g.barOf(q).includes('tail') && g.barOf(q).length === 5, 'a skill can be taken off the bar');
-  q.sel = 4; q.cd = {}; g.update(dt, [{}, { slot: 1 }]); ok(q.sel === 1, 'number keys pick bar slots');
+  ok(q.skills.includes('tail') && !g.barOf(q).includes('tail'), 'a fourth skill goes into the book, not the bar');
+  ok(g.equip(q, 'tail', 2) && g.barOf(q)[2] === 'tail' && g.barOf(q).length === 3, 'equipping into a slot swaps the old skill out');
+  g.unequip(q, 'tail'); ok(!g.barOf(q).includes('tail') && g.barOf(q).length === 2, 'a skill can be taken off the bar');
+  q.bar = ['bounce', 'spore', 'horn', 'tail', 'wings', 'water']; q.skills.push('wings', 'water'); ok(g.barOf(q).join() === 'bounce,spore,horn', 'an old six-slot bar from a save keeps its first three');
 }
 { // a boss core reshapes an evolved slime toward what it ate most in that zone
   const h = new Game(generateWorld(77)); const q = h.players[0]; q.stage = 2; q.branch = 'mushroom';
   for (let i = 0; i < 5; i++) h.gain(q, { type: 'boar' });
   h.winZone(q); ok(q.branch === 'boar', `eating five boars before the golem reshapes into a Horned slime (got ${q.branch})`);
   h.chests.add(1); const h2 = new Game(generateWorld(77)); h2.chests = new Set([1]); h2.setupWorld(generateWorld(77, 1)); ok(h2.world.objects.find(o => o.kind === 'chest').opened, 'an opened chest stays open for that zone');
+}
+// hotkeys: a slot key casts that skill at once, and Space repeats it
+{
+  const g = new Game(generateWorld(31)); const p = g.players[0]; p.stage = 2; p.skills = ['bounce', 'water', 'web']; p.lv = {}; p.bar = null; p.sel = 0; g.spawnTimer = 1e9;
+  g.update(1 / 60, [{ x: 0, y: 0, cast: 2 }]); ok(p.cd.web > 0 && p.sel === 2 && !(p.cd.bounce > 0), 'key 3 casts Web straight away');
+  g.update(1 / 60, [{ x: 0, y: 0, cast: 1 }]); ok(p.cd.water > 0 && p.sel === 1, 'key 2 then casts Water Bullet');
+  for (let i = 0; i < 60; i++) g.update(1 / 60, [{ x: 0, y: 0 }]);
+  g.update(1 / 60, [{ x: 0, y: 0, attack: true }]); ok(p.cd.water > 0 && !(p.cd.web > 0.9), 'Space repeats the last skill used');
 }
 // fusions: two level 5 skills fuse into a stronger one; both parts stay
 {

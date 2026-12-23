@@ -279,7 +279,7 @@ export class Renderer {
       if (!G.edible(e)) continue;
       const near = G.localPlayers.find(p => !p.down && Math.hypot(p.x - e.x, p.y - e.y) < 40);
       if (!near) continue;
-      const key = near.id === 0 ? (document.body.classList.contains('touch') ? 'EAT' : 'E') : 'Shift';
+      const key = near.id === 0 ? (document.body.classList.contains('touch') ? 'EAT' : 'F') : 'A';
       const bob = Math.sin(G.t * 6) * 1;
       txt(`${key}: eat`, e.x - camX, (e.top ?? e.y - 14) - camY - 5 + bob, 5, C.gold);
     }

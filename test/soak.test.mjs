@@ -18,7 +18,7 @@ for (const zone of [1, 2, 3, 4]) {
     const inputs = g.players.map(p => {
       if (p.down && R() < 0.02) { p.down = false; p.hp = p.maxHp; }
       if (i % 30 === 0) { p.bar = null; const bar = g.barOf(p); const k = SKILL_ORDER[Math.floor(R() * SKILL_ORDER.length)]; g.equip(p, k, Math.floor(R() * bar.length)); }
-      return { x: R() * 2 - 1, y: R() * 2 - 1, attack: R() < 0.2, eat: R() < 0.05, next: R() < 0.03, slot: R() < 0.05 ? Math.floor(R() * 6) : -1 };
+      return { x: R() * 2 - 1, y: R() * 2 - 1, attack: R() < 0.2, eat: R() < 0.05, next: R() < 0.03, cast: R() < 0.1 ? Math.floor(R() * 6) : -1 };
     });
     try { g.update(1 / 60, inputs); } catch (e) { ok(false, `zone ${zone} frame ${i}: ${e.stack}`); break; }
     g.events.length = 0; maxEnemies = Math.max(maxEnemies, g.enemies.length);

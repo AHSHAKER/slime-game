@@ -1,5 +1,5 @@
 // The skill book: your slime's page (form, branch, hearts, power) and every stolen skill.
-// Pick up to six skills for the action bar; the rest wait here until you want them.
+// Pick three skills for the action bar (Q, E, R); the rest wait here until you want them.
 
 import { FUSIONS, FUSION_ORDER, MAX_LV, SKILLS, SKILL_ORDER, BRANCHES, STAGE_HP, BAR_SIZE, stageName, ENEMIES, CORES, CORE_ORDER, CORE_SLOTS, WEAK_TO } from './skills.js';
 import { drawSlime, PALETTES, EVOLVED } from './creatureart.js';
@@ -67,7 +67,7 @@ export class SkillBook {
     let html = '';
     for (let i = 0; i < BAR_SIZE; i++) {
       const k = bar[i];
-      html += `<button class="slot${k && k === this.pick ? ' sel' : ''}${i === this.slot ? ' aim' : ''}${k ? '' : ' empty'}" data-act="bar" data-i="${i}" aria-label="Bar slot ${i + 1}${k ? ': ' + SKILLS[k].name : ''}"><kbd>${i + 1}</kbd>${k ? `<img alt="" src="${I[k]}">` : ''}</button>`;
+      html += `<button class="slot${k && k === this.pick ? ' sel' : ''}${i === this.slot ? ' aim' : ''}${k ? '' : ' empty'}" data-act="bar" data-i="${i}" aria-label="Bar slot ${i + 1}${k ? ': ' + SKILLS[k].name : ''}"><kbd>${"QER"[i] || i + 1}</kbd>${k ? `<img alt="" src="${I[k]}">` : ''}</button>`;
     }
     $('#bookBar').innerHTML = html;
     // every skill, stolen or not yet

@@ -41,7 +41,7 @@ export class Hud {
       if (P.hs !== hs) { P.hs = hs; P.hearts.innerHTML = hearts.map(h => `<img alt="" src="${this.icons[h]}">`).join(''); }
       P.evo.style.width = (pl.stage === 1 ? pl.essence / EVOLVE_AT * 100 : 100) + '%';
       P.evo.parentElement.classList.toggle('full', pl.stage > 1);
-      const keys = i === 0 ? ['1', '2', '3', '4', '5', '6'] : [], bar = G.barOf(pl);
+      const keys = i === 0 ? (document.body.classList.contains('touch') ? [] : ['Q', 'E', 'R']) : ['X', 'Y', 'B'], bar = G.barOf(pl);
       const sig = bar.join() + '|' + pl.skills.length + '|' + pl.sel + '|' + bar.map(k => pl.lv[k]).join();
       if (sig !== P.sig) {
         P.sig = sig;
@@ -51,7 +51,7 @@ export class Hud {
           html += id ? `<div class="slot${k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k] || ''}</kbd><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></div>`
             : `<div class="slot empty"><img alt="" src="${this.icons.lock}"></div>`;
         }
-        if (i === 0) html += `<div class="page book" title="Skill book (K): pick which skills go on your bar"><kbd>K</kbd>${this.icons.book ? `<img alt="" src="${this.icons.book}">` : 'Book'}${pl.skills.length > bar.length ? `<b>${pl.skills.length - bar.length}</b>` : ''}</div>`;
+        if (i === 0) html += `<div class="page book" title="Skill book (Tab or B): pick which skills go on your bar"><kbd>Tab</kbd>${this.icons.book ? `<img alt="" src="${this.icons.book}">` : 'Book'}${pl.skills.length > bar.length ? `<b>${pl.skills.length - bar.length}</b>` : ''}</div>`;
         P.skills.innerHTML = html;
         // phones: the same bar as big buttons by your thumb
         if (i === 0) { const tb = document.querySelector('#tBar'); if (tb) tb.innerHTML = bar.map((id, k) => `<button data-i="${k}" data-k="${id}" class="${k === pl.sel ? 'sel' : ''}" aria-label="${SKILLS[id].name}"><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></button>`).join(''); }

@@ -18,7 +18,7 @@
   <div id="hud">
     <div class="pnl ply" id="hud0" hidden></div>
     <div class="pnl ply right" id="hud1" hidden></div>
-    <div class="pnl join" id="join">Player 2: press <b>Enter</b> to join</div>
+    <div class="pnl join" id="join">Player 2: press any button on a second gamepad</div>
     <div class="pnl party" id="party" hidden></div>
     <div class="pnl mapbox"><canvas id="mini" width="80" height="60"></canvas></div>
     <div id="banner"><b></b><span></span></div>
@@ -27,7 +27,7 @@
   </div>
   <div id="touchui">
     <div id="stick"><i></i></div>
-    <div id="tBar"></div><div class="tbtns"><button id="tBook" aria-label="Skill book">Book</button><button id="tNext" aria-label="Swap skill">Swap</button><button id="tEat" aria-label="Eat">Eat</button><button id="tAttack" aria-label="Attack">Skill</button></div>
+    <div id="tBar"></div><div class="tbtns"><button id="tBook" aria-label="Skill book">Book</button><button id="tEat" aria-label="Eat">Eat</button></div>
   </div>
 
   <div class="screen" id="title">
@@ -41,10 +41,10 @@
         <p class="netnote" id="netNote">Checking online play...</p>
       </div>
       <div class="keys">
-        <div><h2>Player 1</h2><p><kbd>W A S D</kbd> move</p><p><kbd>Space</kbd> use skill</p><p><kbd>E</kbd> eat or use</p><p><kbd>Q</kbd> or <kbd>1-6</kbd> swap skill</p><p><kbd>Mouse</kbd> aim, <kbd>left click</kbd> skill, <kbd>right click</kbd> eat, <kbd>wheel</kbd> swap</p></div>
-        <div><h2>Player 2 (same keyboard, solo only)</h2><p><kbd>Arrows</kbd> move</p><p><kbd>Enter</kbd> use skill, joins too</p><p><kbd>Right Shift</kbd> eat</p><p><kbd>/</kbd> swap skill</p></div>
+        <div><h2>Keyboard and mouse</h2><p><kbd>W A S D</kbd> move</p><p><kbd>Q</kbd> <kbd>E</kbd> <kbd>R</kbd> cast skills 1, 2, 3 (hold to keep casting)</p><p><kbd>Space</kbd> or <kbd>left click</kbd> cast the last skill again</p><p><kbd>F</kbd> or <kbd>right click</kbd> eat or use</p><p><kbd>Mouse</kbd> aims while you move it</p><p><kbd>Tab</kbd> or <kbd>B</kbd> skill book</p></div>
+        <div><h2>Gamepad</h2><p><kbd>Stick</kbd> move</p><p><kbd>X</kbd> <kbd>Y</kbd> <kbd>B</kbd> cast skills 1, 2, 3</p><p><kbd>A</kbd> eat or use</p><p>A second gamepad adds Player 2 in solo.</p></div>
       </div>
-      <p class="small">Gamepads work too. <kbd>K</kbd> skill book, <kbd>P</kbd> pause, <kbd>M</kbd> sound, <kbd>N</kbd> music. On a phone, use the on-screen stick.</p>
+      <p class="small"><kbd>P</kbd> pause, <kbd>M</kbd> sound, <kbd>N</kbd> music. On a phone, use the on-screen stick.</p>
     </div>
   </div>
   <div class="screen" id="howto" hidden>
@@ -52,11 +52,11 @@
       <h1>How to <span>play</span></h1>
       <ol class="steps">
         <li><b>Hit</b>Hit an enemy until stars spin over its head. It is dazed now.</li>
-        <li><b>Eat</b>Stand next to it and press <kbd>E</kbd> (or Eat) to swallow it and steal its skill.</li>
+        <li><b>Eat</b>Stand next to it and press <kbd>F</kbd>, right click or Eat to swallow it and steal its skill.</li>
         <li><b>Evolve</b>Eating fills your bar. Your new form follows what you ate most.</li>
         <li><b>Boss</b>Evolving opens the stone gate in the north. Beat the golem, then eat its core.</li>
         <li><b>Combo</b>Hold enemies with Web, Roots, Frost or a screech: your next hits do 50% more. Fire beats ice and plants, water and frost beat fire.</li>
-        <li><b>Build</b>Press <kbd>K</kbd> for your skill book: pick six skills and two boss cores. Two skills at level 5 can fuse into a stronger one.</li>
+        <li><b>Build</b>Press <kbd>Tab</kbd> or <kbd>B</kbd> for your skill book: pick the three skills you cast with <kbd>Q</kbd> <kbd>E</kbd> <kbd>R</kbd>, and two boss cores. Two skills at level 5 can fuse into a stronger one.</li>
       </ol>
       <h2>Who gives what</h2>
       <div class="bestiary" id="bestiary"></div>
@@ -65,7 +65,7 @@
   </div>
   <div id="rotate" aria-live="polite">Turn your phone sideways to play</div>
   <div class="screen" id="book" hidden><div class="card book" role="dialog" aria-label="Skill book">
-    <div class="bk-head"><h1>Skill book</h1><span class="small">K, Tab or I opens and closes it</span><button class="x" data-act="close" aria-label="Close">×</button></div>
+    <div class="bk-head"><h1>Skill book</h1><span class="small">Tab or B opens and closes it</span><button class="x" data-act="close" aria-label="Close">×</button></div>
     <div class="bk-cols">
       <section class="bk-char"><canvas id="bookFace" width="48" height="48"></canvas><div id="bookWho"></div><dl id="bookStats"></dl><p id="bookPerk"></p></section>
       <section class="bk-skills"><h2>Action bar</h2><div id="bookBar" class="bk-bar"></div>

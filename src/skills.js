@@ -109,7 +109,7 @@ export function stageName(p) {
   return STAGE_NAMES[p.stage];
 }
 // How many skills fit on the action bar; the rest wait in the skill book.
-export const BAR_SIZE = 6;
+export const BAR_SIZE = 3; // three quick-cast slots (Q, E, R); the rest wait in the skill book
 // Combos: enemies held still (web, roots, frost, screech, Phase) take extra damage.
 export const HELD_BONUS = 1.5, POISON_BONUS = 1.25;
 // Elements: some skills hit some creatures twice as hard.

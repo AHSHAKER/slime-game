@@ -9,7 +9,7 @@ import { Hud } from './hud.js';
 import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
 import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
-import { STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
+import { BAR_SIZE, STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
 import { SkillBook } from './book.js';
 
@@ -54,7 +54,7 @@ function restore(p) {
   p.stage = Math.min(zone > 1 || cleared >= 1 ? 3 : 2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
   for (const k of p.skills) p.lv[k] = Math.min(5, Math.max(1, p.lv[k] | 0));
   p.eaten = s.eaten && typeof s.eaten === 'object' ? s.eaten : {}; p.branch = typeof s.branch === 'string' ? s.branch : null;
-  if (Array.isArray(s.bar)) p.bar = s.bar.filter(k => p.skills.includes(k)).slice(0, 6);
+  if (Array.isArray(s.bar)) p.bar = s.bar.filter(k => p.skills.includes(k)).slice(0, BAR_SIZE);
   if (!p.bar || !p.bar.length) p.bar = null;
   p.xp = s.xp && typeof s.xp === 'object' ? s.xp : {};
   p.eatenHere = s.eatenHere && typeof s.eatenHere === 'object' && (s.zone | 0) === zone ? s.eatenHere : {};
@@ -131,7 +131,6 @@ $('#hud').addEventListener('pointerdown', e => {
   game.events.push({ type: 'hud' }); e.preventDefault();
 });
 $('#tBook').addEventListener('touchstart', e => { openBook(); e.preventDefault(); }, { passive: false });
-$('#tBar').addEventListener('touchstart', e => { const el = e.target.closest('[data-i]'), p = game.localPlayers[0]; if (!el || !p) return; p.sel = +el.dataset.i; game.events.push({ type: 'hud' }); e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => { if (e.code === 'Tab' && state !== 'title') e.preventDefault(); });
 
 openTransport().then(t => {
@@ -152,16 +151,16 @@ function loop(now) {
     game.t += dt; game.updateFx(dt); game.updateCamera(dt);
     game.cam.x += Math.sin(game.t * 0.15) * 0.15;
   } else if (state === 'book' && !game.net) { // solo: the world waits while you read your book
-    if (['Escape', 'KeyK', 'Tab', 'KeyI'].some(wasPressed)) closeBook();
+    if (['Escape', 'KeyK', 'Tab', 'KeyI', 'KeyB'].some(wasPressed)) closeBook();
     hud.tick(0);
   } else if (state === 'play' || ((state === 'pause' || state === 'book') && game.net)) {
-    if (state === 'book' && ['Escape', 'KeyK', 'Tab', 'KeyI'].some(wasPressed)) closeBook();
-    else if (state === 'play' && ['KeyK', 'Tab', 'KeyI'].some(wasPressed)) openBook();
+    if (state === 'book' && ['Escape', 'KeyK', 'Tab', 'KeyI', 'KeyB'].some(wasPressed)) closeBook();
+    else if (state === 'play' && ['KeyK', 'Tab', 'KeyI', 'KeyB'].some(wasPressed)) openBook();
     else if (state === 'play' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'pause'; $('#pause').hidden = false; }
     else if (state === 'pause' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'play'; $('#pause').hidden = true; }
     if (wasPressed('KeyM')) { const m = toggleMute(); hud.toast(m ? 'Sound off (M)' : 'Sound on (M)'); }
     if (wasPressed('KeyN')) { setMusicOn(!musicOn()); hud.toast(musicOn() ? 'Music on (N)' : 'Music off (N)'); }
-    if (!game.net && game.players.length < 2 && p2JoinPressed()) { game.addPlayer(1); hud.toast('Pip joins! Arrows move, Enter attacks, Right Shift eats, / swaps skill.'); }
+    if (!game.net && game.players.length < 2 && p2JoinPressed()) { game.addPlayer(1); hud.toast('Pip joins on the second gamepad! X, Y and B cast, A eats.'); }
     // online games keep running while paused, so the others aren't frozen; your slime just stands still
     const inputs = state === 'play' ? game.localPlayers.map((_, i) => readPlayer(i)) : [{}];
     // a short hit pause freezes the action for a moment, everything else keeps drawing
