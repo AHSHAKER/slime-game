@@ -247,3 +247,5 @@ body:has(.screen:not([hidden])) #hud, body:has(.screen:not([hidden])) #touchui {
 body.touch .bk-pause { display: block; align-self: center; font: 400 .95em "Jersey 10"; color: var(--text); background: #262b44; border: 0; padding: .25em .8em; min-height: 36px; box-shadow: inset 0 0 0 .12em var(--edge); }
 body.touch .bk-head .small, body.touch #bookBar kbd { display: none; }
 body.touch #book .bk-grid .slot, body.touch #book .bk-bar .slot { width: max(2.45em, 40px); height: max(2.45em, 40px); }
+.bk-fs { font: 400 .95em "Jersey 10"; color: var(--text); background: #262b44; border: 0; padding: .25em .8em; min-height: 36px; align-self: center; box-shadow: inset 0 0 0 .12em var(--edge); cursor: pointer; }
+.fsTip { color: var(--gold); }

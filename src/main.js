@@ -26,13 +26,44 @@ setupMouse($('#stage'), VIEW_W, VIEW_H);
 
 let swipeT = 0, hintShown = false, state = 'title', last = performance.now(), transport = null, saveT = 0, progressKey = 'slime-progress-solo';
 
-// Fit the stage to the window, at a whole-number pixel scale when there is room.
+// Fit the stage to the window, at a whole-number pixel scale when there is room,
+// inside the phone's safe area (notches and rounded corners) when it reports one.
+const safe = document.createElement('div');
+safe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+document.body.appendChild(safe);
 function fit() {
-  const s0 = Math.min(innerWidth / VIEW_W, innerHeight / VIEW_H), s = s0 >= 2 ? Math.floor(s0 * 2) / 2 : s0;
+  const cs = getComputedStyle(safe), px = k => parseFloat(cs[k]) || 0;
+  const w = innerWidth - px('paddingLeft') - px('paddingRight'), h = innerHeight - px('paddingTop') - px('paddingBottom');
+  const s0 = Math.min(w / VIEW_W, h / VIEW_H), s = s0 >= 2 ? Math.floor(s0 * 2) / 2 : s0;
   const st = $('#stage'); st.style.width = VIEW_W * s + 'px'; st.style.height = VIEW_H * s + 'px';
   const dpr = Math.min(2, devicePixelRatio || 1); $('#ov').width = Math.round(VIEW_W * s * dpr); $('#ov').height = Math.round(VIEW_H * s * dpr);
 }
 addEventListener('resize', fit); fit();
+if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+
+// Full screen: hides the browser's or the app viewer's bars where the page is allowed to.
+// Phones ask for it on Play; a button on the title, the pause screen and the book toggles it.
+// If the viewer refuses, the game carries on as it is and a short tip suggests Chrome.
+const fsEl = document.documentElement;
+const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen);
+const fsNow = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function fsRefused() { if (!fsDenied) setTimeout(() => hud.toast('Full screen is not allowed here. For more room, open the game in Chrome.'), 1500); fsDenied = true; for (const b of document.querySelectorAll('[data-fs]')) b.hidden = true; for (const t of document.querySelectorAll('.fsTip')) t.hidden = false; }
+let fsDenied = false;
+function enterFull() {
+  if (!fsOk || fsDenied || fsNow()) return;
+  try {
+    const p = fsEl.requestFullscreen ? fsEl.requestFullscreen({ navigationUI: 'hide' }) : fsEl.webkitRequestFullscreen();
+    Promise.resolve(p).then(() => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch { /* not allowed here */ } setTimeout(fit, 120); })
+      .catch(() => fsRefused());
+  } catch { fsRefused(); }
+}
+function exitFull() { try { const p = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch { /* already out */ } }
+function fsLabel() { for (const b of document.querySelectorAll('[data-fs]')) { b.hidden = !fsOk || fsDenied; b.textContent = fsNow() ? 'Exit full screen' : 'Full screen'; } setTimeout(fit, 120); }
+for (const b of document.querySelectorAll('[data-fs]')) b.addEventListener('click', e => { e.stopPropagation(); fsNow() ? exitFull() : enterFull(); });
+document.addEventListener('fullscreenchange', fsLabel); document.addEventListener('webkitfullscreenchange', fsLabel);
+if (!fsOk) for (const t of document.querySelectorAll('.fsTip')) t.hidden = !document.body.classList.contains('touch') && !matchMedia('(pointer: coarse)').matches;
+fsLabel();
+const phone = () => document.body.classList.contains('touch') || matchMedia('(pointer: coarse)').matches;
 
 // ---------- saved name and progress ----------
 const store = {
@@ -102,7 +133,7 @@ async function startOnline(isHost) {
   begin(isHost ? `Room ${code}: friends join with this code` : `Joined room ${code}`, isHost ? zone : 1);
   if (!isHost) setTimeout(() => { if (net.isHost) hud.toast(`Nobody was hosting ${code}, so you are hosting it now.`); }, 5000);
 }
-$('#startBtn').addEventListener('click', startSolo);
+$('#startBtn').addEventListener('click', () => { if (phone()) enterFull(); startSolo(); });
 $('#howBtn').addEventListener('click', () => { $('#howto').hidden = false; });
 $('#howBack').addEventListener('click', () => { $('#howto').hidden = true; });
 // the bestiary on the how-to-play screen, drawn from the game's own sprites
@@ -113,8 +144,8 @@ $('#howBack').addEventListener('click', () => { $('#howto').hidden = true; });
     return `<div class="beast"><img alt="" src="${img}"><div><b>${d.name}</b><span><img alt="" src="${icons[d.skill]}">${SKILLS[d.skill].name}</span><small>${br ? br.name + ': ' + br.perk : 'Final evolution: Crystal slime'}</small></div></div>`;
   }).join('');
 }
-$('#hostBtn').addEventListener('click', () => startOnline(true));
-$('#joinBtn').addEventListener('click', () => startOnline(false));
+$('#hostBtn').addEventListener('click', () => { if (phone()) enterFull(); startOnline(true); });
+$('#joinBtn').addEventListener('click', () => { if (phone()) enterFull(); startOnline(false); });
 $('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') startOnline(false); });
 $('#resumeBtn').addEventListener('click', () => { state = 'play'; $('#pause').hidden = true; });
 $('#restartBtn').addEventListener('click', () => { // ask once, then wipe this save and reload
