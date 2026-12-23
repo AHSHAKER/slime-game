@@ -9,7 +9,8 @@ import { Hud } from './hud.js';
 import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch } from './input.js';
 import { unlockAudio, toggleMute } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
-import { STAGE_HP } from './skills.js';
+import { STAGE_HP, ENEMIES, SKILLS, BRANCHES } from './skills.js';
+import { ENEMY_ART, skillIcons } from './creatureart.js';
 
 const $ = s => document.querySelector(s);
 const seed = Number(new URLSearchParams(location.search).get('seed')) || 1337;
@@ -44,12 +45,13 @@ function restore(p) {
   if (!s || !Array.isArray(s.skills)) return;
   p.stage = Math.min(2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
   for (const k of p.skills) p.lv[k] = Math.min(5, Math.max(1, p.lv[k] | 0));
+  p.eaten = s.eaten && typeof s.eaten === 'object' ? s.eaten : {}; p.branch = typeof s.branch === 'string' ? s.branch : null;
   p.essence = Math.min(100, s.essence | 0); p.bonusHp = Math.min(6, s.bonusHp | 0); p.maxHp = STAGE_HP[p.stage] + p.bonusHp; p.hp = p.maxHp;
   hud.toast('Welcome back! Your slime kept its skills.');
 }
 function save() {
   const p = game.localPlayers[0]; if (!p) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp });
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch });
 }
 
 // ---------- starting ----------
@@ -79,6 +81,16 @@ async function startOnline(isHost) {
   if (!isHost) setTimeout(() => { if (net.isHost) hud.toast(`Nobody was hosting ${code}, so you are hosting it now.`); }, 5000);
 }
 $('#startBtn').addEventListener('click', startSolo);
+$('#howBtn').addEventListener('click', () => { $('#howto').hidden = false; });
+$('#howBack').addEventListener('click', () => { $('#howto').hidden = true; });
+// the bestiary on the how-to-play screen, drawn from the game's own sprites
+{
+  const icons = skillIcons(), rows = Object.entries(ENEMIES).filter(([, d]) => d.skill);
+  $('#bestiary').innerHTML = rows.map(([type, d]) => {
+    const img = ENEMY_ART[type].r[0].toDataURL(), br = BRANCHES[type];
+    return `<div class="beast"><img alt="" src="${img}"><div><b>${d.name}</b><span><img alt="" src="${icons[d.skill]}">${SKILLS[d.skill].name}</span><small>${br ? br.name + ': ' + br.perk : 'Final evolution: Crystal slime'}</small></div></div>`;
+  }).join('');
+}
 $('#hostBtn').addEventListener('click', () => startOnline(true));
 $('#joinBtn').addEventListener('click', () => startOnline(false));
 $('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') startOnline(false); });
@@ -125,3 +137,4 @@ requestAnimationFrame(loop);
 window.__game = game;
 window.__start = startSolo;
 window.__online = startOnline;
+window.__ren = ren; window.__hud = hud;

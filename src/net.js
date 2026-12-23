@@ -11,8 +11,9 @@ import { ENEMIES } from './skills.js';
 import { C } from './core.js';
 import { sfx } from './audio.js';
 
-const TYPES = ['mushroom', 'boar', 'bat', 'frog', 'pebble', 'golem'];
-const STATES = ['idle', 'dazed', 'windup', 'charge', 'sleep', 'wake', 'walk', 'slam', 'tired', 'throw', 'summon', 'final'];
+const TYPES = ['mushroom', 'boar', 'bat', 'frog', 'pebble', 'golem', 'spider', 'lizard'];
+const BRANCH_IDS = [null, 'mushroom', 'boar', 'bat', 'frog', 'spider', 'lizard'];
+const STATES = ['idle', 'dazed', 'windup', 'charge', 'sleep', 'wake', 'walk', 'slam', 'tired', 'throw', 'summon', 'final', 'dash'];
 export const MAX_PLAYERS = 5;
 const SEND_EVERY = 1 / 20, LOG_KEEP = 28, PRESENCE_MAX = 3900;
 
@@ -153,7 +154,8 @@ export class Net {
     p.tx = num(a[0], p.tx); p.ty = num(a[1], p.ty); p.lift = num(a[2]); p.sq = num(a[3]) / 100;
     p.face = { x: num(a[4]) / 100, y: num(a[5], 100) / 100 }; p.stage = Math.min(3, Math.max(1, num(a[6], 1)));
     p.hp = num(a[7], 8); p.maxHp = num(a[8], 8); p.down = a[9] === 1; p.flash = a[10] === 1 ? 0.05 : 0;
-    const b = num(a[11]); p.parts = { horns: !!(b & 1), wings: !!(b & 2), cap: !!(b & 4), fin: !!(b & 8), crystals: !!(b & 16) };
+    const b = num(a[11]); p.branch = BRANCH_IDS[num(a[14])] || null;
+    p.parts = { horns: !!(b & 1), wings: !!(b & 2), cap: !!(b & 4), fin: !!(b & 8), crystals: !!(b & 16), tail: !!(b & 32), eyes: !!(b & 64), branch: p.branch };
     p.eatingVis = a[12] === 1; p.evolvingVis = a[13] === 1; p.slot = pr.c | 0;
     p.name = String(pr.n || p.name).slice(0, 14);
   }
@@ -169,7 +171,7 @@ export class Net {
     }
     // from the host
     if (o.pres.h !== 1 || !me) return;
-    if (kind === 'hurt' && ev[2] === this.me) g.hurtPlayer(me, Math.min(6, +ev[3] || 1), +ev[4] || me.x, +ev[5] || me.y);
+    if (kind === 'hurt' && ev[2] === this.me) g.hurtPlayer(me, Math.min(6, +ev[3] || 1), +ev[4] || me.x, +ev[5] || me.y, ev[6] === 1);
     else if (kind === 'grant' && ev[2] === this.me && me.eating && me.eating.e.id === ev[3]) me.eating.granted = true;
     else if (kind === 'deny' && ev[2] === this.me && me.eating && me.eating.e.id === ev[3]) me.eating.denied = true;
     else if (kind === 'ess' && ev[2] === this.me) { sfx.orb(); g.addEssence(me, Math.min(30, +ev[3] || 0)); }
@@ -180,11 +182,11 @@ export class Net {
   publish() {
     const g = this.g, p = g.localPlayers[0];
     if (!p) return;
-    const parts = g.partsFor(p), bits = (parts.horns ? 1 : 0) | (parts.wings ? 2 : 0) | (parts.cap ? 4 : 0) | (parts.fin ? 8 : 0) | (parts.crystals ? 16 : 0);
+    const parts = g.partsFor(p), bits = (parts.horns ? 1 : 0) | (parts.wings ? 2 : 0) | (parts.cap ? 4 : 0) | (parts.fin ? 8 : 0) | (parts.crystals ? 16 : 0) | (parts.tail ? 32 : 0) | (parts.eyes ? 64 : 0);
     const pres = {
       v: 1, cd: this.code, h: this.isHost ? 1 : 0, n: this.name, c: this.mySlot | 0,
       p: [Math.round(p.x), Math.round(p.y), Math.round(p.lift), Math.round(p.sq * 100), Math.round(p.face.x * 100), Math.round(p.face.y * 100), p.stage, p.hp, p.maxHp,
-        p.down ? 1 : 0, p.inv > 0 && Math.floor(g.t * 12) % 2 ? 1 : 0, bits, p.eating ? 1 : 0, p.evolving > 0 ? 1 : 0],
+        p.down ? 1 : 0, p.inv > 0 && Math.floor(g.t * 12) % 2 ? 1 : 0, bits, p.eating ? 1 : 0, p.evolving > 0 ? 1 : 0, Math.max(0, BRANCH_IDS.indexOf(p.branch))],
       ev: this.out
     };
     if (this.isHost) {
@@ -208,7 +210,7 @@ export class Net {
       o: g.orbs.filter(o => near(o.x, o.y, 220)).slice(0, 14).map(o => [R(o.x), R(o.y)]),
       k: g.rocks.slice(0, 8).map(k => [R(k.sx), R(k.sy), R(k.tx), R(k.ty), R(k.t * 100), R(k.dur * 100)]),
       r: g.rings.filter(r => r.from === 'e').slice(0, 4).map(r => [R(r.x), R(r.y), R(r.r), R(r.max), R(r.speed)]),
-      q: g.shots.filter(s => s.from === 'e').slice(0, 12).map(s => [R(s.x), R(s.y), R(s.vx), R(s.vy)]),
+      q: g.shots.filter(s => s.from === 'e').slice(0, 12).map(s => [R(s.x), R(s.y), R(s.vx), R(s.vy), s.img === 'web' ? 1 : 0]),
       ch: g.world.objects.find(o => o.kind === 'chest').opened ? 1 : 0, w: g.won ? 1 : 0
     };
   }
@@ -249,7 +251,7 @@ export class Net {
     g.orbs = (s.o || []).map(([x, y]) => ({ x, y, vx: 0, vy: 0, v: 3, t: 1 }));
     g.rocks = (s.k || []).map(([sx, sy, tx, ty, t, dur]) => ({ sx, sy, tx, ty, t: t / 100, dur: dur / 100 }));
     g.remoteRings = (s.r || []).map(([x, y, r, max]) => ({ x, y, r, max, col: C.d2, ground: true }));
-    g.remoteShots = (s.q || []).map(([x, y, vx, vy]) => ({ x, y, vx, vy, img: 'spit' }));
+    g.remoteShots = (s.q || []).map(([x, y, vx, vy, w]) => ({ x, y, vx, vy, img: w ? 'web' : 'spit' }));
     if (s.ch === 1) g.openChest();
   }
 

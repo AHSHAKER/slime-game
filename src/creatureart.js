@@ -1,7 +1,11 @@
 // Slimes (drawn pixel by pixel so they can squash, stretch and grow parts)
 // and enemy sprites.
 
-import { C, px, sprite, silhouette, flipX, BAYER } from './core.js';
+import { C, px, sprite, silhouette, flipX, BAYER, mk } from './core.js';
+
+// Small caches so the per-pixel glow and jelly body are drawn once, not every frame.
+const glowCache = new Map(), bodyCache = new Map();
+const cached = (map, key, make) => { let c = map.get(key); if (!c) { if (map.size > 400) map.clear(); c = make(); map.set(key, c); } return c; };
 
 // Colour sets for each player, at normal and evolved (crystal) form.
 export const PALETTES = [
@@ -28,6 +32,7 @@ const SIZE = { 1: [9, 8], 2: [11, 9.5], 3: [13, 11] };
 export function drawSlime(g, pal, cx, cy, o) {
   const [bw, bh] = SIZE[o.stage || 1];
   const sq = o.sq || 0, big = o.big || 1, t = o.t || 0, parts = o.parts || {};
+  const boost = k => parts.branch === k ? 2 : 1; // the branch's own feature is drawn bigger
   let w = bw * (1 + sq) * big, h = bh * (1 - sq) * big;
   if (o.puddle) { w = bw * 1.5; h = 2.5; }
   const lift = o.lift || 0, by = cy - lift;
@@ -38,41 +43,56 @@ export function drawSlime(g, pal, cx, cy, o) {
   g.globalAlpha = 0.32; g.fillStyle = C.ink; g.beginPath(); g.ellipse(cx, Math.round(cy), sw, 2.4, 0, 0, 7); g.fill(); g.globalAlpha = 1;
 
   // soft dithered glow
-  const gr = w * 1.8;
-  g.globalAlpha = 0.26; g.fillStyle = pal.glow;
-  for (let yy = -gr; yy <= gr; yy += 1) for (let xx = -gr; xx <= gr; xx += 1) {
-    const d = Math.hypot(xx, yy * 1.2) / gr;
-    if (d >= 1) continue;
-    const X = Math.round(cx + xx), Y = Math.round(by - h + yy);
-    if ((1 - d) * (o.glow || 0.5) * 16 > BAYER[(X & 3) + (Y & 3) * 4]) g.fillRect(X, Y, 1, 1);
-  }
-  g.globalAlpha = 1;
+  const gr = Math.round(w * 1.8), lvl = Math.round((o.glow || 0.5) * 10);
+  const glow = cached(glowCache, pal.glow + gr + '|' + lvl, () => {
+    const c = mk(gr * 2 + 1, gr * 2 + 1), gg = c.getContext('2d'); gg.fillStyle = pal.glow;
+    for (let yy = -gr; yy <= gr; yy++) for (let xx = -gr; xx <= gr; xx++) {
+      const d = Math.hypot(xx, yy * 1.2) / gr;
+      if (d < 1 && (1 - d) * lvl / 10 * 16 > BAYER[((xx + gr) & 3) + ((yy + gr) & 3) * 4]) gg.fillRect(xx + gr, yy + gr, 1, 1);
+    }
+    return c;
+  });
+  g.globalAlpha = 0.26; g.drawImage(glow, cx - gr, Math.round(by - h) - gr); g.globalAlpha = 1;
 
   // bat wings behind the body
   if (parts.wings && !o.puddle) {
     const up = Math.sin(t * 14) > 0;
-    const wing = up ? ['.....ww', '...wwwm', '.wwwmmm', 'wwmmm..', 'wm.....'] : ['wm.....', 'wwmm...', '.wwmmm.', '...wwmm', '.....ww'];
+    const wing = boost('bat') > 1 ? (up ? ['.......ww', '....wwwwm', '..wwwmmmm', '.wwmmmmm.', 'wwmmm....', 'wm.......'] : ['wm.......', 'wwmmm....', '.wwmmmmm.', '..wwwmmmm', '....wwwwm', '.......ww'])
+      : up ? ['.....ww', '...wwwm', '.wwwmmm', 'wwmmm..', 'wm.....'] : ['wm.....', 'wwmm...', '.wwmmm.', '...wwmm', '.....ww'];
     wing.forEach((r, j) => [...r].forEach((ch, i) => {
       if (ch === '.') return;
       const col = ch === 'w' ? '#561723' : C.mag;
-      px(g, col, Math.round(cx - w - 6 + i), Math.round(by - h - 3 + j));
-      px(g, col, Math.round(cx + w + 6 - i), Math.round(by - h - 3 + j));
+      const off = wing[0].length - 1;
+      px(g, col, Math.round(cx - w - off + i), Math.round(by - h - 3 + j));
+      px(g, col, Math.round(cx + w + off - i), Math.round(by - h - 3 + j));
     }));
   }
 
+  // lizard tail curling out behind
+  if (parts.tail && !o.puddle) {
+    const L = 5 * boost('lizard'), sway = Math.sin(t * 5) * 1.5;
+    for (let i = 0; i < L; i++) { const tx = Math.round(cx + w - 1 + i), ty = Math.round(by - 2 - i * 0.6 + Math.sin(i * 0.8 + t * 5) * 0.8 * sway / 1.5); px(g, C.ink, tx, ty - 1, 1, 3); px(g, i > L - 2 ? '#f2d27a' : '#d9a441', tx, ty); }
+  }
   // jelly body
   const tip = 0.6;
   const inside = (dx, dy) => { const ny = dy / h, nx = dx / (w * (ny < -0.55 ? 1 - (-ny - 0.55) * tip : 1)); return nx * nx + Math.abs(ny) ** (ny > 0 ? 4 : 2) < 1; };
   const X0 = cx, Y0 = Math.round(by - h);
   const H2 = Math.ceil(h) + 1, W2 = Math.ceil(w) + 1;
-  for (let yy = -H2; yy <= H2; yy++) for (let xx = -W2; xx <= W2; xx++) {
-    if (!inside(xx, yy)) continue;
-    const edge = !inside(xx - 1, yy) || !inside(xx + 1, yy) || !inside(xx, yy - 1) || !inside(xx, yy + 1);
-    const ny = yy / h, nx = xx / w, l = -nx * 0.55 - ny * 0.75;
-    const col = o.flash ? C.wh : edge ? pal.o : ny > 0.55 ? pal.d : l > 0.5 ? pal.l : pal.c;
-    g.globalAlpha = edge || o.flash ? 1 : 0.9; px(g, col, X0 + xx, Y0 + yy);
-  }
-  g.globalAlpha = 1;
+  // quantise the squash so a handful of body shapes cover every frame
+  const qw = Math.round(w * 2) / 2, qh = Math.round(h * 2) / 2;
+  const body = cached(bodyCache, pal.c + qw + '|' + qh + (o.flash ? 'f' : '') + (o.puddle ? 'p' : ''), () => {
+    const c = mk(W2 * 2 + 1, H2 * 2 + 1), bg = c.getContext('2d');
+    const ins = (dx, dy) => { const ny = dy / qh, nx = dx / (qw * (ny < -0.55 ? 1 - (-ny - 0.55) * tip : 1)); return nx * nx + Math.abs(ny) ** (ny > 0 ? 4 : 2) < 1; };
+    for (let yy = -H2; yy <= H2; yy++) for (let xx = -W2; xx <= W2; xx++) {
+      if (!ins(xx, yy)) continue;
+      const edge = !ins(xx - 1, yy) || !ins(xx + 1, yy) || !ins(xx, yy - 1) || !ins(xx, yy + 1);
+      const ny = yy / qh, nx = xx / qw, l = -nx * 0.55 - ny * 0.75;
+      const col = o.flash ? C.wh : edge ? pal.o : ny > 0.55 ? pal.d : l > 0.5 ? pal.l : pal.c;
+      bg.globalAlpha = edge || o.flash ? 1 : 0.9; px(bg, col, xx + W2, yy + H2);
+    }
+    return c;
+  });
+  g.drawImage(body, X0 - W2, Y0 - H2);
   if (o.puddle) return { top: Y0 - 2 };
 
   // core, with whatever is being digested inside it
@@ -102,29 +122,39 @@ export function drawSlime(g, pal, cx, cy, o) {
   if (o.mouth) px(g, C.ink, X0 - 1 + look, ey + 4, 3, 2); else px(g, pal.o, X0 + look, ey + 3);
 
   let top = Y0 - 2;
-  // horns from the boar
+  // horns from the boar: curved, outlined, bigger for a horned slime
   if (parts.horns) {
-    const hy = Y0 - Math.round(h * 0.6);
+    const big = boost('boar') > 1;
+    const rows = big ? ['....w', '...ws', '..ss.', '.ss..', '.ss..', 'ss...'] : ['..w', '.s.', 's..'];
+    const hy = Y0 - Math.round(h * 0.55) - rows.length + 1;
     for (const s of [-1, 1]) {
-      const hx = X0 + s * Math.round(w * 0.55);
-      const pts = [[0, 0], [0, -1], [s, -2], [s, -3], [s * 2, -4]];
-      pts.forEach(([a, c]) => px(g, C.ink, hx + a - 1, hy + c, 3, 1));
-      pts.forEach(([a, c]) => px(g, c < -2 ? C.wh : C.sand, hx + a, hy + c));
+      const hx = X0 + s * Math.round(w * 0.45);
+      const cell = (i, j, col) => px(g, col, s > 0 ? hx + i : hx - i, hy + j);
+      rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!(rows[j + dj] || '')[i + di] || rows[j + dj][i + di] === '.') cell(i + di, j + dj, C.ink); } }));
+      rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') cell(i, j, ch === 'w' ? C.wh : C.sand); }));
     }
-    top = Math.min(top, hy - 6);
+    top = Math.min(top, hy - 2);
   }
   // little mushroom cap from the spore mushroom
   if (parts.cap) {
     const cy2 = Y0 - Math.round(h * 0.9) + 1, cx2 = X0 + Math.round(w * 0.35);
-    ['.rrr.', 'rwrrr', 'rrrwr'].forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') px(g, ch === 'r' ? C.red : C.wh, cx2 - 2 + i, cy2 - 2 + j); }));
-    px(g, C.ink, cx2 - 2, cy2 - 3, 3, 1);
+    const capRows = boost('mushroom') > 1 ? ['..rrrr..', '.rrwrrrr.', 'rrrrrrwrr', 'rwrrrrrrr', '..s..s...'] : ['.rrr.', 'rwrrr', 'rrrwr'];
+    const cw = capRows[0].length;
+    capRows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') px(g, ch === 'r' ? C.red : ch === 's' ? C.sand : C.wh, cx2 - (cw >> 1) + i, cy2 - capRows.length + 1 + j); }));
     top = Math.min(top, cy2 - 4);
   }
   // water fin from the frog
   if (parts.fin) {
     const fx = X0 - Math.round(w * 0.3), fy = Y0 - Math.round(h * 0.75);
-    [[0, 0, 3], [0, -1, 2], [1, -2, 1]].forEach(([a, b, l]) => { px(g, C.w2, fx + a, fy + b, l, 1); });
-    px(g, C.wh, fx + 1, fy - 2);
+    const finRows = boost('frog') > 1 ? [[0, 0, 6], [0, -1, 5], [1, -2, 4], [1, -3, 3], [2, -4, 2], [2, -5, 1]] : [[0, 0, 3], [0, -1, 2], [1, -2, 1]];
+    finRows.forEach(([a, b, l]) => { px(g, C.w2, fx + a, fy + b, l, 1); });
+    px(g, C.wh, fx + 1, fy - 2); if (boost('frog') > 1) px(g, C.w0, fx + 3, fy - 1, 2, 1);
+  }
+  // spider eyes: a row of small extra eyes
+  if (parts.eyes && boost('spider') > 1) {
+    const n = boost('spider') > 1 ? 4 : 2, ey2 = Y0 - Math.round(h * 0.45);
+    for (let i = 0; i < n; i++) { const ax = X0 - n + 1 + i * 2; px(g, C.ink, ax, ey2, 1, 1); if (boost('spider') > 1) px(g, C.red, ax, ey2 - 1); }
+    if (boost('spider') > 1) for (let i = 0; i < 4; i++) px(g, '#e8e8f0', Math.round(cx - w + i * w / 2), Math.round(by - 1 - (i % 2)), 1, 1);
   }
   // crystals and orbiting motes after the final evolution
   if (parts.crystals) {
@@ -169,6 +199,14 @@ export function buildEnemyArt() {
     sprite(['..ee....ee..', '.ekeggggeke.', '.gggggggggg.', 'gggmmmmmmggg', 'gyllllllllyg', '.gllllllllg.', 'ff.gggggg.ff'], fp),
     sprite(['..ee....ee..', '.ekeggggeke.', '.gggggggggg.', 'gggmmmmmmggg', 'gyllllllllyg', 'fgllllllllgf', 'f..gggggg..f'], fp));
 
+  const sp = { b: '#2b1d3a', l: '#4a3466', e: C.red, k: C.ink, m: C.mag };
+  A.spider = two(
+    sprite(['l.l......l.l', '.l.lbbbbl.l.', '..lbbbbbbl..', 'l.bbebbebb.l', '.lbbbmmbbbl.', 'l..bbbbbb..l', '..l......l..'], sp),
+    sprite(['.l.l....l.l.', 'l..lbbbbl..l', '..lbbbbbbl..', '.lbbebbebbl.', 'l.bbbmmbbb.l', '.l.bbbbbb.l.', 'l..........l'], sp));
+  const lp = { g: '#d9a441', l: '#f2d27a', d: '#8a5a24', e: C.ink, s: '#b5793a', t: C.red };
+  A.lizard = two(
+    sprite(['..gg..........', '.gegg...gg.....', 'ggggggggggggg..', 'tlllgggsgsgggdd', '.lll.ggggggg..d', '..d.d...d.d....'], lp),
+    sprite(['..gg..........', '.gegg...gg.....', 'ggggggggggggg.d', 'tlllgggsgsgggd.', '.lll.ggggggg...', '...d.d.d.d.....'], lp));
   const gp = { s: C.s2, l: C.s3, d: C.s1, c: C.w2, m: C.moss, k: C.s0, g: C.g3 };
   const golemRows = [
     '........mmgmmmmm........', '......mmssssssssmm......', '.....sslllsssssssds.....', '.....slsscccsscccsd.....', '.....ssssssssssssdd.....',
@@ -187,6 +225,7 @@ export function buildEnemyArt() {
   // projectiles and pickups
   A.water = sprite(['.w.', 'wlw', '.w.'], { w: C.w1, l: C.wh });
   A.spit = sprite(['.w.', 'wlw', '.w.'], { w: '#6fb3d2', l: C.wh });
+  A.web = sprite(['w.w.w', '.www.', 'wwlww', '.www.', 'w.w.w'], { w: '#e8e8f0', l: C.wh }, false);
   A.shard = sprite(['l', 'c', 'c'], { l: C.wh, c: C.lil });
   A.rock = sprite(['.ss.', 'slss', 'sssd', '.dd.'], { s: C.s2, l: C.s3, d: C.s1 });
   A.orb = sprite(['.g.', 'glg', '.g.'], { g: C.w2, l: C.wh }, false);
@@ -202,6 +241,8 @@ export function skillIcons() {
     horn: url(sprite(['s......s', 'ss....ss', '.ss..ss.', '.sssssss', '..sssss.'], { s: C.sand })),
     wings: url(sprite(['w......', 'ww.....', 'wmw....', 'wmmw...', '.wmmw..', '..wwww.'], { w: '#561723', m: C.mag })),
     water: url(sprite(['...w...', '..wlw..', '.wwlww.', 'wwwwwww', 'wwwwwww', '.wwwww.'], { w: C.w1, l: C.wh })),
+    web: url(sprite(['w..w..w', '.w.w.w.', '..www..', 'wwwlwww', '..www..', '.w.w.w.', 'w..w..w'], { w: '#e8e8f0', l: C.mag }, false)),
+    tail: url(sprite(['....ggg', '...gl..', '..gl...', '.gl....', 'gg.....', 'g......'], { g: '#d9a441', l: '#f2d27a' })),
     crystal: url(sprite(['..c..', '.clc.', '.clc.', 'cclcc', 'clccc', '.ccc.'], { c: C.vio, l: C.lil })),
     lock: url(sprite(['.sss.', 's...s', 'sssss', 'ssdss', 'sssss'], { s: C.s2, d: C.s0 })),
     heart: url(sprite(['.rr.rr.', 'rwrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'], { r: C.red, w: C.pk })),

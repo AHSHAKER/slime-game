@@ -2,11 +2,12 @@
 
 import { C, T, mk } from './core.js';
 import { TILE } from './worldgen.js';
-import { SKILLS, STAGE_NAMES, EVOLVE_AT } from './skills.js';
+import { SKILLS, EVOLVE_AT, stageName } from './skills.js';
 import { drawSlime, PALETTES, EVOLVED, skillIcons, SLOT_COLORS } from './creatureart.js';
 import { ZONE_NAMES } from './worldgen.js';
 
 const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 export class Hud {
   constructor(game) {
@@ -31,21 +32,21 @@ export class Hud {
   refresh() {
     this.game.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
-      P.nm.innerHTML = `${pl.name} <small>· ${STAGE_NAMES[pl.stage]}</small>`;
+      P.nm.innerHTML = `${esc(pl.name)} <small>· ${stageName(pl)}</small>`;
       const hearts = [];
       for (let k = 0; k < pl.maxHp; k += 2) hearts.push(pl.hp >= k + 2 ? 'heart' : pl.hp === k + 1 ? 'half' : 'empty');
       const hs = hearts.join();
       if (P.hs !== hs) { P.hs = hs; P.hearts.innerHTML = hearts.map(h => `<img alt="" src="${this.icons[h]}">`).join(''); }
       P.evo.style.width = (pl.stage === 1 ? pl.essence / EVOLVE_AT * 100 : 100) + '%';
       P.evo.parentElement.classList.toggle('full', pl.stage > 1);
-      const keys = i === 0 ? ['1', '2', '3', '4', '5', '6'] : ['', '', '', '', '', ''];
+      const keys = i === 0 ? ['1', '2', '3', '4', '5', '6', '7', '8'] : [];
       const sig = pl.skills.join() + '|' + pl.sel + '|' + pl.skills.map(k => pl.lv[k]).join();
       if (sig !== P.sig) {
         P.sig = sig;
         let html = '';
-        for (let k = 0; k < 6; k++) {
+        for (let k = 0; k < 8; k++) {
           const id = pl.skills[k];
-          html += id ? `<div class="slot${k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k]}</kbd><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></div>`
+          html += id ? `<div class="slot${k === pl.sel ? ' sel' : ''}" data-k="${id}" title="${SKILLS[id].name}: ${SKILLS[id].desc}"><kbd>${keys[k] || ''}</kbd><img alt="" src="${this.icons[id]}">${pl.lv[id] > 1 ? `<em>${pl.lv[id]}</em>` : ''}<span class="cd"></span></div>`
             : `<div class="slot empty"><img alt="" src="${this.icons.lock}"></div>`;
         }
         P.skills.innerHTML = html;
@@ -60,6 +61,7 @@ export class Hud {
     G.localPlayers.forEach((pl, i) => {
       const P = this.panels[i]; if (!P) return;
       P.skills.querySelectorAll('.slot[data-k]').forEach(s => { const k = s.dataset.k, cd = pl.cd[k] || 0; s.querySelector('.cd').style.height = (cd / SKILLS[k].cd * 100) + '%'; });
+      if (Math.floor(G.t * 12) === P.faceT) return; P.faceT = Math.floor(G.t * 12);
       P.face.clearRect(0, 0, 28, 28);
       drawSlime(P.face, pl.stage === 3 ? EVOLVED[pl.slot] : PALETTES[pl.slot], 14, 25, { t: G.t, sq: Math.sin(G.t * 3) * 0.06, glow: 0.3, stage: Math.min(pl.stage, 2), parts: pl.parts, puddle: pl.down });
     });
@@ -88,7 +90,7 @@ export class Hud {
       this.toast(`${ev.p.name} stole ${SKILLS[ev.skill].name}! ${SKILLS[ev.skill].desc}.`);
       return;
     }
-    if (ev.type === 'evolve') { this.refresh(); return this.banner(`${ev.p.name} evolved!`, `Now a ${ev.name.toLowerCase()}. More hearts and stronger skills`); }
+    if (ev.type === 'evolve') { this.refresh(); return this.banner(`${ev.p.name} evolved!`, ev.perk ? `${ev.name}: ${ev.perk}` : `Now a ${ev.name.toLowerCase()}. More hearts and stronger skills`); }
     if (ev.type === 'down') { this.refresh(); if (this.game.players.length > 1) this.toast(`${ev.p.name} is down. Stand next to them to revive.`); return; }
     if (ev.type === 'boss') { $('#boss').hidden = false; $('#boss').dataset.on = '1'; return this.banner('Stone golem', 'Jump over its shockwaves. Hit it hard while it rests'); }
     if (ev.type === 'win') { $('#boss').hidden = true; $('#win').hidden = false; return; }

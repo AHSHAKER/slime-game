@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Slime gallery</title>
+<style>body{background:#1d3a33;margin:0;padding:16px;font:14px monospace;color:#fff}canvas{image-rendering:pixelated;width:960px;height:480px;display:block}</style></head>
+<body><canvas id="c" width="240" height="120"></canvas>
+<script type="module">
+// Developer page: every slime form side by side, to check the art.
+import { drawSlime, PALETTES, EVOLVED } from '../src/creatureart.js';
+const g = document.getElementById('c').getContext('2d');
+const forms = [
+  ['Slime', 1, {}], ['Spore', 2, { cap: true, branch: 'mushroom' }], ['Horned', 2, { horns: true, branch: 'boar' }], ['Winged', 2, { wings: true, branch: 'bat' }],
+  ['Tide', 2, { fin: true, branch: 'frog' }], ['Silk', 2, { eyes: true, branch: 'spider' }], ['Scale', 2, { tail: true, branch: 'lizard' }], ['Mixed', 2, { horns: true, wings: true, cap: true, fin: true, tail: true }],
+  ['Crystal', 3, { crystals: true, horns: true }], ['Crystal 2', 3, { crystals: true, wings: true }]
+];
+function frame(now) {
+  const t = now / 1000; g.fillStyle = '#3e8948'; g.fillRect(0, 0, 240, 120);
+  forms.forEach(([n, stage, parts], i) => {
+    const x = 24 + (i % 5) * 48, y = 50 + Math.floor(i / 5) * 56, pal = stage === 3 ? EVOLVED[i % 5] : PALETTES[i % 5];
+    drawSlime(g, pal, x, y, { t: t + i, stage, parts, glow: stage === 3 ? 0.9 : 0.5, sq: Math.sin(t * 3 + i) * 0.05 });
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
