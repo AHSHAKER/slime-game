@@ -61,6 +61,7 @@ function restore(p) {
   p.eatenHere = s.eatenHere && typeof s.eatenHere === 'object' && (s.zone | 0) === zone ? s.eatenHere : {};
   p.essence = Math.min(EVOLVE_AT, s.essence | 0); p.bonusHp = Math.min(14, s.bonusHp | 0);
   p.cores = Array.isArray(s.cores) ? s.cores.filter(c => CORES[c]) : []; p.coreOn = Array.isArray(s.coreOn) ? s.coreOn.filter(c => p.cores.includes(c)).slice(0, 2) : [];
+  p.eats = s.eats | 0; p.played = Math.max(0, +s.played || 0);
   p.maxHp = game.hpMax(p); p.hp = p.maxHp;
   hud.toast(zone > 1 ? 'Welcome back! You pick up where you left off.' : 'Welcome back! Your slime kept its skills.');
   return zone;
@@ -68,7 +69,7 @@ function restore(p) {
 let wiped = false;
 function save() {
   const p = game.localPlayers[0]; if (!p || wiped) return;
-  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, eatenHere: p.eatenHere || {}, chests: [...(game.chests || [])], cleared: game.cleared || 0, zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
+  store.set(progressKey, { stage: p.stage, skills: p.skills, lv: p.lv, essence: p.essence, bonusHp: p.bonusHp, eaten: p.eaten, branch: p.branch, bar: game.barOf(p), cores: p.cores, coreOn: p.coreOn, xp: p.xp, eatenHere: p.eatenHere || {}, chests: [...(game.chests || [])], cleared: game.cleared || 0, eats: p.eats || 0, played: Math.round(p.played || 0), zone: Math.max(game.zone, store.get(progressKey)?.zone | 0) });
 }
 
 // ---------- starting ----------
@@ -119,6 +120,12 @@ $('#restartBtn').addEventListener('click', () => { // ask once, then wipe this s
   wiped = true; location.reload();
 });
 $('#keepBtn').addEventListener('click', () => { $('#win').hidden = true; });
+$('#vKeep').addEventListener('click', () => { $('#victory').hidden = true; });
+// starting over needs a second press, so one stray click can't wipe a finished slime
+$('#vNew').addEventListener('click', e => {
+  const b = e.currentTarget; if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Press again to start over'; return; }
+  store.set(progressKey, null); location.reload();
+});
 // tap or click a skill on your bar to pick it (handy on phones); the book box opens the skill book
 const book = new SkillBook(game, skillIcons());
 function openBook() { if (state !== 'play') return; state = 'book'; book.show(); }

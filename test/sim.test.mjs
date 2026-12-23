@@ -42,7 +42,8 @@ ok(g.gate.open, 'gate should open after evolving');
   ok(Number.isFinite(q.x), 'all eight skills run');
 }
 // 4. boss fight: both players walk in and spam skills at the golem
-for (const q of g.players) { q.x = 40 * T + (q.id ? 20 : -20); q.y = 8 * T; q.down = false; q.hp = q.maxHp; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water']; q.bar = ['water', 'spore', 'bounce']; q.lv = { bounce: 3, spore: 3, horn: 3, wings: 2, water: 3 }; }
+{ const a = g.world.pois.arena; g.boss.x = a.x * T + 8; g.boss.y = a.y * T + 4; g.boss.state = 'sleep'; g.boss.t = 0; } // the wander may have woken it; start the fight fresh
+for (const q of g.players) { q.x = g.boss.x + (q.id ? 20 : -20); q.y = g.boss.y + 40; q.down = false; q.hp = q.maxHp; q.skills = ['bounce', 'spore', 'horn', 'wings', 'water']; q.bar = ['water', 'spore', 'bounce']; q.lv = { bounce: 3, spore: 3, horn: 3, wings: 2, water: 3 }; }
 let woke = false, frames = 0;
 while (g.boss.state !== 'final' && frames < 60 * 240) {
   frames++;
@@ -196,6 +197,13 @@ ok(!g.portal || g.zone === 4, 'no portal after the last zone');
   g.update(1 / 60, [{ x: 0, y: 0, cast: 1 }]); ok(p.cd.water > 0 && p.sel === 1, 'key 2 then casts Water Bullet');
   for (let i = 0; i < 60; i++) g.update(1 / 60, [{ x: 0, y: 0 }]);
   g.update(1 / 60, [{ x: 0, y: 0, attack: true }]); ok(p.cd.water > 0 && !(p.cd.web > 0.9), 'Space repeats the last skill used');
+}
+// elders: tougher, and eating one heals fully and teaches a whole level
+{
+  const g = new Game(generateWorld(31)); const p = g.players[0]; p.stage = 2; p.skills = ['bounce', 'spore']; p.lv = { bounce: 1, spore: 2 }; p.hp = 2; g.spawnTimer = 1e9;
+  const e = g.makeElite(g.makeEnemy('mushroom', p.x + 8, p.y)); e.maxHp = e.hp; ok(e.maxHp === 3 * g.makeEnemy('mushroom', 0, 0).hp, 'an elder has three times the health');
+  e.hp = 1; e.daze = 5; g.enemies.push(e); g.tryEat(p); for (let i = 0; i < 90; i++) g.update(1 / 60, [{}]);
+  ok(p.lv.spore === 3 && p.hp === p.maxHp, `eating an elder mushroom levels Spore Puff and heals fully (lv ${p.lv.spore}, hp ${p.hp}/${p.maxHp})`);
 }
 // fusions: two level 5 skills fuse into a stronger one; both parts stay
 {

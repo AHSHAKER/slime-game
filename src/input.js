@@ -9,10 +9,10 @@ addEventListener('keydown', e => {
   keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
-// once the keyboard or mouse is used, a lone gamepad belongs to player 2 (couch co-op on one PC)
-let kbUsed = false;
-addEventListener('keydown', e => { if (!e.repeat && !typing(e)) kbUsed = true; });
-addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') kbUsed = true; });
+// A lone gamepad can be player 2 while player 1 plays on the keyboard (couch co-op on one PC).
+// It only counts as free once player 1 has moved or cast with the keyboard in the game and has
+// never used the pad, so a solo gamepad player who clicks a menu keeps their pad.
+let kbPlayed = false, padP1 = false;
 let padForP2 = false; // set when player 2 joined on the only gamepad
 addEventListener('blur', () => keys.clear());
 
@@ -69,7 +69,9 @@ export function readPlayer(i) {
   let x = (down(m.right) ? 1 : 0) - (down(m.left) ? 1 : 0), y = (down(m.down) ? 1 : 0) - (down(m.up) ? 1 : 0);
   const st = { x, y, attack: down(m.attack), eat: hit(m.eat), next: hit(m.next), slot: -1, cast: m.slots.findIndex(list => down(list) || hit(list)) };
   const pad = padState(i);
+  if (i === 0 && (x || y || st.cast >= 0 || st.attack)) kbPlayed = true;
   if (pad) {
+    if (i === 0 && (pad.x || pad.y || pad.any || pad.eat)) padP1 = true;
     if (pad.x || pad.y) { st.x = pad.x; st.y = pad.y; }
     if (st.cast < 0) st.cast = pad.cast; st.eat ||= pad.eat;
   }
@@ -94,7 +96,7 @@ export const wasPressed = code => pressed.has(code);
 export function p2JoinPressed() {
   const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
   if (pads.length > 1) return pads[1].buttons.some(b => b.pressed);
-  if (pads.length === 1 && kbUsed && pads[0].buttons.some(b => b.pressed)) { padForP2 = true; prevPad[1] = { eat: true, start: true }; return true; }
+  if (pads.length === 1 && kbPlayed && !padP1 && pads[0].buttons.some(b => b.pressed)) { padForP2 = true; prevPad[1] = { eat: true, start: true }; return true; }
   return false;
 }
 export function endFrame() { pressed.clear(); }

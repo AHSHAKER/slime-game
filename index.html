@@ -56,6 +56,7 @@
         <li><b>Evolve</b>Eating fills your bar. Your new form follows what you ate most.</li>
         <li><b>Boss</b>Evolving opens the stone gate in the north. Beat the golem, then eat its core.</li>
         <li><b>Combo</b>Hold enemies with Web, Roots, Frost or a screech: your next hits do 50% more. Fire beats ice and plants, water and frost beat fire.</li>
+        <li><b>Elders</b>A creature with a gold crown is an elder: three times tougher, but eating it heals you fully and teaches its skill a whole level.</li>
         <li><b>Build</b>Press <kbd>Tab</kbd> or <kbd>B</kbd> for your skill book: pick the three skills you cast with <kbd>Q</kbd> <kbd>E</kbd> <kbd>R</kbd>, and two boss cores. Two skills at level 5 can fuse into a stronger one.</li>
       </ol>
       <h2>Who gives what</h2>
@@ -72,6 +73,9 @@
         <h2>Stolen skills</h2><div id="bookGrid" class="bk-grid"></div><h2>Boss cores</h2><div id="bookCores" class="bk-grid"></div><h2>Fusions</h2><div id="bookFusions" class="bk-grid"></div><div id="bookInfo" class="bk-info"></div></section>
     </div></div></div>
   <div class="screen" id="pause" hidden><div class="card small-card"><h1>Paused</h1><button id="resumeBtn" class="btn">Resume</button><button id="restartBtn" class="btn alt small" style="margin-top:.8em">Start over</button><p class="small" id="restartNote">Wipes this save: your slime goes back to a small blob in the meadow.</p></div></div>
+  <div class="screen" id="victory" hidden><div class="card victory-card"><h1>The slime's <span>tale</span></h1><p class="lede" id="vText"></p>
+    <div class="vrow"><canvas id="vFace" width="48" height="48"></canvas><dl id="vStats"></dl></div>
+    <p class="small" id="vNote"></p><div class="vbtns"><button id="vKeep" class="btn">Keep playing</button><button id="vNew" class="btn ghost">Start a new slime</button></div></div></div>
   <div class="screen" id="win" hidden><div class="card small-card"><h1>Zone <span>cleared</span></h1><p class="lede" id="winText"></p><button id="keepBtn" class="btn">Keep playing</button></div></div>
 </div>
 <script type="module" src="src/main.js"></script>

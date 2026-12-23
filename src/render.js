@@ -169,7 +169,7 @@ export class Renderer {
     img = set[frame];
     if (isBoss(e) && e.state === 'sleep') img = ENEMY_ART[e.type + 'Sleep'];
     const lift = e.lift || 0, sx = Math.round(e.x - camX + (e.shakeX || 0)), sy = Math.round(e.y - camY);
-    const sc = isBoss(e) ? 2 : 1, iw = img.width * sc, ih = img.height * sc; // the boss is drawn at double size
+    const sc = isBoss(e) ? 2 : e.elite ? 1.35 : 1, iw = Math.round(img.width * sc), ih = Math.round(img.height * sc); // the boss is drawn at double size, elders a bit bigger
     g.globalAlpha = 0.3; g.fillStyle = C.ink; g.beginPath(); g.ellipse(sx, sy, iw * 0.38, 2.5 * sc, 0, 0, 7); g.fill(); g.globalAlpha = 1;
     if (e.daze > 0 && !isBoss(e)) { g.save(); g.translate(sx, sy - lift - ih / 2); g.rotate(Math.sin(t * 6) * 0.15); g.drawImage(img, -iw / 2 | 0, -ih / 2 | 0); g.restore(); }
     else {
@@ -178,6 +178,10 @@ export class Renderer {
     }
     const top = sy - ih - lift;
     e.top = top + camY;
+    if (e.elite && !(e.daze > 0)) { // elder: a small gold crown and a glint
+      const cy = Math.round(top - (e.hp < e.maxHp ? 8 : 3)); px(g, C.gold, sx - 3, cy, 7, 2); px(g, C.gold, sx - 3, cy - 2, 1, 2); px(g, C.gold, sx, cy - 3, 1, 3); px(g, C.gold, sx + 3, cy - 2, 1, 2);
+      if (Math.floor(t * 3 + e.wobble) % 4 === 0) px(g, C.wh, sx + Math.round(Math.sin(t * 5 + e.wobble) * iw * 0.4), Math.round(top + ih * 0.4), 1, 1);
+    }
     // states shown above the head
     if (e.daze > 0 || (isBoss(e) && e.state === 'final')) {
       for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; px(g, C.yel, Math.round(sx + Math.cos(a) * 6), Math.round(top - 2 + Math.sin(a) * 2)); }
