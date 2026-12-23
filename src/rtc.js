@@ -9,7 +9,7 @@
 // connected, leave), so the game code above it doesn't change.
 
 const STUN = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
-const SEND_MS = 50, RELAY_MS = 250, KEEP_MS = 1000, DIRECT_WAIT_MS = 12000, GONE_MS = 6000;
+const SEND_MS = 50, RELAY_MS = 300, KEEP_MS = 1000, DIRECT_WAIT_MS = 12000, GONE_MS = 6000;
 
 // ---------- signalling: Supabase Realtime broadcast over its WebSocket protocol ----------
 export function realtimeSignal(url, topic) {
@@ -109,7 +109,7 @@ export async function joinMesh(signal, { iceServers = STUN, onNote = () => {}, t
     for (const [pid, L] of links) {
       const open = L.dc && L.dc.readyState === 'open';
       if (!open && now - L.born > DIRECT_WAIT_MS) goRelay(pid, L);
-      if (L.relay && !open) needRelay = true;
+      if (!open) needRelay = true; // until the direct link opens, players still see each other through the slower path
       if (L.relay && !open && now - L.at > GONE_MS) { try { L.pc.close(); } catch { /* gone */ } links.delete(pid); }
     }
     if (dirty && now - lastSend > SEND_MS || now - lastSend > KEEP_MS) {

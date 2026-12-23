@@ -100,6 +100,7 @@ export class Net {
   }
   async start() {
     this.room = await this.tr.join('slime-' + this.code.toLowerCase());
+    this.age = 0; // seconds since this page joined
     this.g.mode = this.isHost ? 'host' : 'client';
     if (!this.isHost) { this.g.enemies = []; this.g.orbs = []; this.g.boss = null; }
     this.g.net = this;
@@ -140,8 +141,10 @@ export class Net {
     const hosts = others.filter(o => o.pres.h === 1);
     if (this.isHost && hosts.some(h => h.peer < this.me)) this.demote();
     if (!this.isHost) {
+      this.age = (this.age || 0) + dt;
       if (hosts.length) this.hostGone = 0; else this.hostGone += dt;
-      if (this.hostGone > 3.5 && others.every(o => this.me < o.peer)) this.promote();
+      // a page that just joined waits a little longer: the host may still be connecting to it
+      if (this.hostGone > 3.5 && this.age > 9 && others.every(o => this.me < o.peer)) this.promote();
     }
 
     // read everyone's event logs
