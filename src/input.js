@@ -9,6 +9,11 @@ addEventListener('keydown', e => {
   keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
+// once the keyboard or mouse is used, a lone gamepad belongs to player 2 (couch co-op on one PC)
+let kbUsed = false;
+addEventListener('keydown', e => { if (!e.repeat && !typing(e)) kbUsed = true; });
+addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') kbUsed = true; });
+let padForP2 = false; // set when player 2 joined on the only gamepad
 addEventListener('blur', () => keys.clear());
 
 const MAPS = [
@@ -44,7 +49,8 @@ export function setupMouse(stage, viewW, viewH) {
 const prevPad = [{}, {}];
 function padState(i) {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const p = [...pads].filter(Boolean)[i];
+  const list = [...pads].filter(Boolean);
+  const p = list.length === 1 && padForP2 ? (i === 1 ? list[0] : null) : list[i];
   if (!p) return null;
   const b = n => !!(p.buttons[n] && p.buttons[n].pressed);
   let x = p.axes[0] || 0, y = p.axes[1] || 0;
@@ -87,7 +93,9 @@ export function readPlayer(i) {
 export const wasPressed = code => pressed.has(code);
 export function p2JoinPressed() {
   const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
-  return pads.length > 1 && pads[1].buttons.some(b => b.pressed);
+  if (pads.length > 1) return pads[1].buttons.some(b => b.pressed);
+  if (pads.length === 1 && kbUsed && pads[0].buttons.some(b => b.pressed)) { padForP2 = true; prevPad[1] = { eat: true, start: true }; return true; }
+  return false;
 }
 export function endFrame() { pressed.clear(); }
 

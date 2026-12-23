@@ -9,7 +9,7 @@ import { Hud } from './hud.js';
 import { readPlayer, endFrame, wasPressed, p2JoinPressed, setupTouch, setupMouse, mouse, mouseAiming } from './input.js';
 import { unlockAudio, toggleMute, playMusic, setMusicOn, musicOn } from './audio.js';
 import { Net, openTransport, makeCode } from './net.js';
-import { BAR_SIZE, STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
+import { BOSS_OF_ZONE, BAR_SIZE, STAGE_HP, ENEMIES, SKILLS, BRANCHES, EVOLVE_AT, LAST_ZONE, CORES } from './skills.js';
 import { ENEMY_ART, skillIcons } from './creatureart.js';
 import { SkillBook } from './book.js';
 
@@ -53,6 +53,7 @@ function restore(p) {
   if (game.chests.has(game.zone)) for (const o of game.world.objects) if (o.kind === 'chest') o.opened = true;
   p.stage = Math.min(zone > 1 || cleared >= 1 ? 3 : 2, Math.max(1, s.stage | 0)); p.skills = s.skills.filter(k => typeof k === 'string'); p.lv = s.lv || {};
   for (const k of p.skills) p.lv[k] = Math.min(5, Math.max(1, p.lv[k] | 0));
+  for (let z = 1; z <= LAST_ZONE; z++) { const k = ENEMIES[BOSS_OF_ZONE[z]].skill; if (p.skills.includes(k)) p.lv[k] = 5; } // boss skills now come at level 5
   p.eaten = s.eaten && typeof s.eaten === 'object' ? s.eaten : {}; p.branch = typeof s.branch === 'string' ? s.branch : null;
   if (Array.isArray(s.bar)) p.bar = s.bar.filter(k => p.skills.includes(k)).slice(0, BAR_SIZE);
   if (!p.bar || !p.bar.length) p.bar = null;
@@ -160,7 +161,7 @@ function loop(now) {
     else if (state === 'pause' && (wasPressed('Escape') || wasPressed('KeyP'))) { state = 'play'; $('#pause').hidden = true; }
     if (wasPressed('KeyM')) { const m = toggleMute(); hud.toast(m ? 'Sound off (M)' : 'Sound on (M)'); }
     if (wasPressed('KeyN')) { setMusicOn(!musicOn()); hud.toast(musicOn() ? 'Music on (N)' : 'Music off (N)'); }
-    if (!game.net && game.players.length < 2 && p2JoinPressed()) { game.addPlayer(1); hud.toast('Pip joins on the second gamepad! X, Y and B cast, A eats.'); }
+    if (!game.net && game.players.length < 2 && p2JoinPressed()) { game.addPlayer(1); hud.toast('Pip joins on the gamepad! X, Y and B cast, A eats.'); }
     // online games keep running while paused, so the others aren't frozen; your slime just stands still
     const inputs = state === 'play' ? game.localPlayers.map((_, i) => readPlayer(i)) : [{}];
     // a short hit pause freezes the action for a moment, everything else keeps drawing

@@ -17,14 +17,16 @@ python3 -m http.server 8000
 
 then visit http://localhost:8000. Add `?seed=42` to the address for a different map.
 
-| | Player 1 | Player 2 (same keyboard) |
+| | Keyboard and mouse | Gamepad |
 |---|---|---|
-| Move | W A S D | Arrows |
-| Use skill | Space | Enter (also joins) |
-| Eat or use | E | Right Shift |
-| Swap skill | Q or 1-8 | / |
+| Move | W A S D or arrows | Left stick or d-pad |
+| Cast skills 1, 2, 3 (hold to repeat) | Q, E, R (or 1, 2, 3) | X, Y, B |
+| Cast the last skill again | Space or left click | |
+| Aim | Mouse (while it moves) | Move direction |
+| Eat or use | F or right click | A or a trigger |
+| Skill book | Tab or B | |
 
-Gamepads work for both players. P pauses, M mutes, N turns music on or off. Phones get an on-screen stick.
+Local co-op: while Player 1 plays on the keyboard, any button on a gamepad adds Player 2 (with two gamepads, the second one joins). P pauses, M mutes, N turns music on or off. Phones get an on-screen stick.
 
 ### Online co-op (2 to 5 players)
 

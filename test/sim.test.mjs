@@ -64,7 +64,7 @@ const b = g.boss; p.x = b.x - 10; p.y = b.y; p.eating = null; p.leap = p.dash = 
 g.tryEat(p); for (let i = 0; i < 60 * 5; i++) g.update(dt, [{}, {}]);
 ok(g.won, 'eating the golem should clear the zone');
 ok(g.players.every(q => q.stage === 3), 'both players should become crystal slimes');
-ok(p.skills.includes('crystal'), 'should steal Crystal Shards');
+ok(p.skills.includes('crystal') && p.lv.crystal === 5, 'should steal Crystal Shards, fully grown at level 5');
 ok(p.cores.includes('stone') && p.coreOn.includes('stone') && p.maxHp === g.hpMax(p), 'the golem leaves a Stone core, worn at once');
 { const m0 = p.maxHp; g.wearCore(p, 'stone', false); ok(p.maxHp === m0 - 2, 'taking the Stone core off removes its heart'); g.wearCore(p, 'stone', true); ok(p.maxHp === m0, 'wearing it again gives the heart back'); }
 // 6. the portal leads to Frostfen, and the yeti can be beaten and eaten
